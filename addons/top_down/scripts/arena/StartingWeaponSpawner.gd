@@ -7,6 +7,13 @@ extends Node2D
 
 @export var weapon_database:ItemCollectionResource
 
+## Shared player inventory (weapon_inventory.tres). It is referenced with
+## make_unique=false in player.tscn, so it persists in memory across scene
+## reloads. room_start is the run entry point (also the Try Again target),
+## so every run must start from an empty inventory -- otherwise weapons left
+## over from a previous run fill the slots and later pickups fail().
+@export var weapon_inventory:ItemCollectionResource
+
 @export var weapon_pickup_instance_resource:InstanceResource
 
 var collision_mask_list:Dictionary
@@ -14,8 +21,16 @@ var collision_mask_list:Dictionary
 var pickup_count:int
 
 func _ready()->void:
+	_reset_inventory()
 	_disable_exits()
 	_place_pickups()
+
+func _reset_inventory()->void:
+	if weapon_inventory == null:
+		return
+	weapon_inventory.list.clear()
+	weapon_inventory.selected = 0
+	weapon_inventory.updated.emit()
 
 func _disable_exits()->void:
 	for _exit:SceneEntry in exit_nodes:
