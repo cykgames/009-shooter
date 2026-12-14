@@ -12,8 +12,8 @@ extends Node
 ## Fix under test: StartingWeaponSpawner resets the shared inventory when
 ## room_start loads, so every run starts with an empty inventory.
 ##
-## Run:
-##   Godot_v4.7.2-stable_win64_console.exe --headless --fixed-fps 60 --path . res://tools/test_retry_inventory.tscn
+## Run (fps-independent; works with or without --fixed-fps):
+##   Godot_v4.7.2-stable_win64_console.exe --headless --path . res://tools/test_retry_inventory.tscn
 ## Prints RETRY_TEST_PASS / RETRY_TEST_FAIL, exit code 0 / 1.
 
 const ROOM_START := "res://addons/top_down/scenes/levels/room_start.tscn"
@@ -69,7 +69,13 @@ func _run() -> void:
 	var packed: PackedScene = load(ROOM_START)
 	var err: int = get_tree().change_scene_to_packed(packed)
 	_expect(err == 0, "room_start reloads (err=%d)" % err)
-	await _frames(5)
+	# Poll for the reset instead of a fixed frame count: headless scene-load
+	# timing varies with/without --fixed-fps, and the bug under test is
+	# "never resets", not "slow resets". 300 frames ~ 5s at 60Hz is generous.
+	for i in range(300):
+		if inv.list.is_empty():
+			break
+		await _frames(1)
 
 	# --- Fix assertion 1: shared inventory must be reset at run start ---
 	_expect(inv.list.is_empty(),
