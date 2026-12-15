@@ -20,6 +20,14 @@ enum PlacementMode {
 	RING, ## band around the room centre, leaves core and edges free
 }
 
+## Radius of the RING band, as a fraction of the room's largest cell radius.
+const RING_BAND:float = 0.62
+## Wall-proximity stencil; hoisted so the sort never rebuilds it per comparison.
+const NEIGHBOUR_OFFSETS = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+## Largest |jitter| a prop receives (see _place_props); used to keep the
+## delivered spacing equal to the authored prop_spacing.
+const PROP_JITTER:Vector2 = Vector2(2.0, 1.0)
+
 @export var theme_id:StringName = &"generic"
 @export var seed_value:int = 0
 @export var placement_mode:PlacementMode = PlacementMode.SCATTER
@@ -91,18 +99,49 @@ func _ordered_candidates(rng:RandomNumberGenerator)->Array[Vector2i]:
 	var _cells:Array[Vector2i] = _candidate_cells()
 	match placement_mode:
 		PlacementMode.WALL_HUG:
+			# Blocked-neighbour count is a property of the cell, not of the
+			# comparison: one O(n) pass instead of 4 tilemap lookups per sort
+			# comparison (the old comparator made room_0's build spend ~10 ms in
+			# TileMapLayer.get_cell_source_id, inside the room fade-in window).
+			var _weights:Dictionary = {}
+			for _cell:Vector2i in _cells:
+				_weights[_cell] = _blocked_neighbours(_cell)
 			_shuffle(_cells, rng)
-			_cells.sort_custom(_by_wall_proximity)
+			_cells.sort_custom(_by_weight.bind(_weights))
 		PlacementMode.RING:
-			var _center:Vector2 = _centroid(_cells)
+			# Same shape: cell positions (each one a map_to_local + two
+			# global_position reads) are resolved once, not twice per comparison.
+			var _positions:Dictionary = {}
+			var _sum:Vector2 = Vector2.ZERO
+			for _cell:Vector2i in _cells:
+				var _pos:Vector2 = _cell_position(_cell)
+				_positions[_cell] = _pos
+				_sum += _pos
+			var _center:Vector2 = _sum / float(maxi(1, _cells.size()))
 			var _max_radius:float = 1.0
 			for _cell:Vector2i in _cells:
-				_max_radius = maxf(_max_radius, _cell_position(_cell).distance_to(_center))
+				_max_radius = maxf(_max_radius, (_positions[_cell] as Vector2).distance_to(_center))
+			var _keys:Dictionary = {}
+			for _cell:Vector2i in _cells:
+				var _normal:float = (_positions[_cell] as Vector2).distance_to(_center) / maxf(_max_radius, 1.0)
+				_keys[_cell] = absf(_normal - RING_BAND)
 			_shuffle(_cells, rng)
-			_cells.sort_custom(_by_ring_offset.bind(_center, _max_radius))
+			_cells.sort_custom(_by_key.bind(_keys))
 		_:
 			_shuffle(_cells, rng)
 	return _cells
+
+## Comparators take the lookup table LAST: Callable.bind() appends its arguments
+## to the end of the call, so `_by_weight.bind(weights)` invoked as (a, b) really
+## runs `_by_weight(a, b, weights)`. Declaring the table first made every
+## comparison fail with "Cannot convert argument 1 from Vector2i to Dictionary",
+## which both flooded the log and left the array in shuffled order (the
+## WALL_HUG / RING placement modes silently degraded to SCATTER).
+func _by_weight(a:Vector2i, b:Vector2i, weights:Dictionary)->bool:
+	return int(weights[a]) > int(weights[b])
+
+func _by_key(a:Vector2i, b:Vector2i, keys:Dictionary)->bool:
+	return float(keys[a]) < float(keys[b])
 
 func _is_blocked(cell:Vector2i)->bool:
 	for _layer:TileMapLayer in blocking_layers:
@@ -124,29 +163,9 @@ func _is_clear_of_avoid(cell:Vector2i)->bool:
 func _cell_position(cell:Vector2i)->Vector2:
 	return floor_layer.map_to_local(cell) + floor_layer.global_position - decor_root.global_position
 
-func _centroid(cells:Array[Vector2i])->Vector2:
-	if cells.is_empty():
-		return Vector2.ZERO
-	var _sum:Vector2 = Vector2.ZERO
-	for _cell:Vector2i in cells:
-		_sum += _cell_position(_cell)
-	return _sum / float(cells.size())
-
-func _by_wall_proximity(a:Vector2i, b:Vector2i)->bool:
-	return _blocked_neighbours(a) > _blocked_neighbours(b)
-
-func _by_ring_offset(a:Vector2i, b:Vector2i, center:Vector2, max_radius:float)->bool:
-	return absf(_ring_offset(a, center, max_radius)) < absf(_ring_offset(b, center, max_radius))
-
-func _ring_offset(cell:Vector2i, center:Vector2, max_radius:float)->float:
-	var _normalised:float = _cell_position(cell).distance_to(center) / maxf(max_radius, 1.0)
-	return _normalised - RING_BAND
-
-const RING_BAND:float = 0.62
-
 func _blocked_neighbours(cell:Vector2i)->int:
 	var _count:int
-	for _offset:Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+	for _offset:Vector2i in NEIGHBOUR_OFFSETS:
 		if _is_blocked(cell + _offset):
 			_count += 1
 	return _count
@@ -177,7 +196,13 @@ func _place_props(rng:RandomNumberGenerator)->void:
 		if props_placed >= prop_count:
 			break
 		var _position:Vector2 = _cell_position(_cell)
-		if _too_close(_placed_positions, _position, prop_spacing):
+		# Spacing is validated against the position the prop actually lands on.
+		# The old check used the un-jittered cell centre, so the delivered gap
+		# could come out up to |2 * PROP_JITTER| tighter than prop_spacing.
+		var _final:Vector2 = _position + Vector2(
+			rng.randf_range(-PROP_JITTER.x, PROP_JITTER.x),
+			rng.randf_range(-PROP_JITTER.y, PROP_JITTER.y))
+		if _too_close(_placed_positions, _final, prop_spacing):
 			continue
 		var _scene:PackedScene = _pick_prop_scene(rng)
 		if _scene == null:
@@ -185,10 +210,10 @@ func _place_props(rng:RandomNumberGenerator)->void:
 		var _prop:Node2D = _scene.instantiate()
 		var _scale:float = rng.randf_range(prop_scale_min, prop_scale_max)
 		var _flip:float = 1.0 if rng.randf() < 0.5 else -1.0
-		_prop.position = _position + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-1.0, 1.0))
+		_prop.position = _final
 		_prop.scale = Vector2(_scale * _flip, _scale)
 		decor_root.add_child(_prop)
-		_placed_positions.append(_position)
+		_placed_positions.append(_final)
 		props_placed += 1
 
 func _pick_prop_scene(rng:RandomNumberGenerator)->PackedScene:
@@ -218,11 +243,38 @@ func _decorate_floor(rng:RandomNumberGenerator)->void:
 			break
 		if _is_blocked(_cell):
 			continue
+		# Same reservation rule _place_props uses: a detail stamped on the player
+		# spawn tile (or any other authored avoid node) used to be unavoidable.
+		if not _is_clear_of_avoid(_cell):
+			continue
 		var _position:Vector2 = floor_layer.map_to_local(_cell)
 		if _too_close(_placed, _position, floor_spacing):
 			continue
-		var _atlas:Vector2i = floor_atlas_coords[_pick % floor_atlas_coords.size()]
+		var _atlas:Vector2i = _next_detail_atlas(_cell, _pick)
+		if _atlas == NO_DETAIL:
+			continue
 		_pick += 1
 		floor_decor_layer.set_cell(_cell, floor_atlas_source, _atlas)
 		floor_tiles_placed += 1
 		_placed.append(_position)
+
+## Sentinel returned by _next_detail_atlas when every authored variant would be
+## a no-op in this cell.
+const NO_DETAIL:Vector2i = Vector2i(-1, -1)
+
+## Picks the next floor-detail variant that is not already the tile painted in
+## this cell. Repeating the base tile is a silent no-op: room_start authored 14
+## detail tiles but only 8 changed anything, because its palette contained the
+## atlas coordinate the floor layer itself uses on 47 of its 100 cells.
+func _next_detail_atlas(cell:Vector2i, pick:int)->Vector2i:
+	var _count:int = floor_atlas_coords.size()
+	for _step:int in range(_count):
+		var _atlas:Vector2i = floor_atlas_coords[(pick + _step) % _count]
+		if not _is_base_tile(cell, _atlas):
+			return _atlas
+	return NO_DETAIL
+
+func _is_base_tile(cell:Vector2i, atlas:Vector2i)->bool:
+	if floor_layer == null || floor_layer.get_cell_source_id(cell) != floor_atlas_source:
+		return false
+	return floor_layer.get_cell_atlas_coords(cell) == atlas

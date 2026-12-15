@@ -18,8 +18,11 @@ extends Node
 ##   5. MUZZLE / IMPACT VFX: guns own a MuzzleFlash component that spawns on
 ##      shoot_event; bullets use a dedicated hit-spark impact effect.
 ##   6. HUD / DAMAGE FEEDBACK: red damage flash + low-health vignette react to
-##      the real HealthResource; HealthPanel reuses its tweens (no per-hit
-##      Tween allocation).
+##      the real HealthResource. The vignette is checked three ways - effective
+##      alpha (modulate * self_modulate), TextureRect geometry, and RENDERED
+##      PIXELS sampled from a real-renderer child process (tools/w6_vignette_probe
+##      .tscn), because asserting a property alone let a self_modulate=0 node pass.
+##      HealthPanel is checked by source scan + is_processing(), not by a counter.
 ##   7. PER-FRAME ALLOCATION: while idle, node count and VFX spawn counters
 ##      must not grow (nothing is allocated / instantiated per frame).
 ##   8. DIFFICULTY GUARD: enemy / player stat resources stay at or below the
@@ -37,9 +40,24 @@ const ROOM_0_PATH := "res://addons/top_down/scenes/levels/room_0.tscn"
 const ACTION_RES_PATH := "res://addons/top_down/resources/global_resources/action_resource.tres"
 const PLAYER_REF_PATH := "res://addons/top_down/resources/ReferenceNodeResources/player_reference.tres"
 const WEAPON_DB_PATH := "res://addons/top_down/resources/ItemCollectionResource/weapon_database.tres"
-const BULLET_RES_PATH := "res://addons/top_down/resources/InstanceResources/projectiles/gun_bullet_instance_resource.tres"
+## The test equips and shoots the assault rifle, so the pooling section measures
+## the resource that combat path actually uses (the W6 review noted the pistol's
+## resource was the one being exercised).
+const BULLET_RES_PATH := "res://addons/top_down/resources/InstanceResources/projectiles/assault_bullet_instance_resource.tres"
 const BULLET_SCENE_PATH := "res://addons/top_down/scenes/projectiles/bullet.tscn"
-const SCRIPT_ROOT := "res://addons/top_down/scripts"
+## Every script directory the parse gate walks. The W6 review found a boot-time
+## GDScript literal error in addons/great_games_library/testing/CykTest.gd that
+## the old gate could not see because it only walked addons/top_down/scripts.
+const SCRIPT_ROOTS: Array[String] = [
+	"res://addons/top_down/scripts",
+	"res://addons/great_games_library",
+	"res://tools",
+]
+const HEALTH_PANEL_SCRIPT := "res://addons/top_down/scripts/ui/game_screen/HealthPanel.gd"
+const PLAYER_HEALTH_PATH := "res://addons/top_down/resources/health_resource/player_health.tres"
+const VIGNETTE_PROBE_SCENE := "res://tools/w6_vignette_probe.tscn"
+const VIGNETTE_PROBE_IMAGE := "w6_vignette_probe.png"
+const FLOOR_BASE_LAYER_PATH := "Background/FloorLayer"
 
 ## Baseline difficulty measured at HEAD 9d0f97c (must not creep upward).
 const BASE_PLAYER_MAX_HP := 50.0
@@ -48,10 +66,18 @@ const BASE_PLAYER_ACCEL := 200.0
 const BASE_ZOMBIE_MAX_SPEED := 40.0
 const BASE_ZOMBIE_ACCEL := 100.0
 
-const MIN_PROPS := 6
+## Authored counts are 9 props / 14 floor tiles (room_start) and 12 / 18
+## (room_0). The thresholds sit just under the authored values so a silent
+## placement regression fails the run instead of quietly thinning the room.
+const MIN_PROPS := 8
 const MIN_PROP_KINDS := 3
 const MIN_FLOOR_TILES := 12
 const MAX_LIGHTS := 8
+## A floor-detail tile must repaint at least this many pixels of its 32x32 cell
+## compared with the base tile underneath it (the shipped W6 set managed 16-21).
+const MIN_FLOOR_ART_DELTA := 60
+## Two rooms may share props, but not most of them.
+const MAX_SHARED_KIND_RATIO := 0.6
 
 var _fails := 0
 var _parse_checked := 0
@@ -116,8 +142,9 @@ func _script_parse_gate() -> void:
 				files.append("res://" + n)
 			n = root.get_next()
 		root.list_dir_end()
-	_collect_gd(SCRIPT_ROOT, files)
-	_info("parse gate scripts=%d" % files.size())
+	for root_path in SCRIPT_ROOTS:
+		_collect_gd(root_path, files)
+	_info("parse gate scripts=%d roots=%s" % [files.size(), ", ".join(SCRIPT_ROOTS)])
 	for f in files:
 		_parse_checked += 1
 		var scr: Object = load(f)
@@ -204,11 +231,37 @@ func _decor_fingerprint(room_path: String) -> Dictionary:
 			props.append("%s|%d,%d" % [kind, roundi(p.x), roundi(p.y)])
 	props.sort()
 	var cells: Array[String] = []
+	var base_conflicts := 0
+	var min_art_delta := 1 << 30
+	var negative_z := 0
+	if decor != null:
+		for c in decor.get_children():
+			if c.name == "RoomDecorator":
+				continue
+			# A prop with a negative z_index is drawn behind the opaque floor
+			# layer (the shipped decals used z_index=-1 and were invisible for
+			# 44% of room_start's props).
+			if (c as CanvasItem).z_index < 0:
+				negative_z += 1
 	if floor_layer != null:
+		var base_layer: TileMapLayer = room.get_node_or_null(FLOOR_BASE_LAYER_PATH)
 		for cell in floor_layer.get_used_cells():
 			var atlas: Vector2i = floor_layer.get_cell_atlas_coords(cell)
 			cells.append("%d,%d,a%d:%d" % [cell.x, cell.y,
 				floor_layer.get_cell_source_id(cell), atlas.x * 100 + atlas.y])
+			# A "detail" tile that repeats the tile already painted underneath it
+			# is a silent no-op - room_start authored 14 details and 6 of them
+			# changed nothing.
+			if base_layer == null:
+				continue
+			if floor_layer.get_cell_source_id(cell) == base_layer.get_cell_source_id(cell) \
+					and atlas == base_layer.get_cell_atlas_coords(cell):
+				base_conflicts += 1
+				continue
+			min_art_delta = mini(min_art_delta, _tile_pixel_delta(
+				floor_layer.tile_set, floor_layer.get_cell_source_id(cell), atlas,
+				base_layer.tile_set, base_layer.get_cell_source_id(cell),
+				base_layer.get_cell_atlas_coords(cell)))
 	cells.sort()
 	var min_spawn := 1.0e9
 	var spawner: Node2D = room.get_node_or_null("PlayerSpawner")
@@ -225,10 +278,59 @@ func _decor_fingerprint(room_path: String) -> Dictionary:
 		"lights": lights,
 		"min_spawn": min_spawn,
 		"kind_set": Array(kinds.keys()),
+		"base_conflicts": base_conflicts,
+		"min_art_delta": min_art_delta,
+		"negative_z": negative_z,
 		"hash": str(props) + "#" + str(cells),
 	}
 	room.free()
 	return fp
+
+
+## Reads a tile's 32x32 atlas region as an Image (null when the source cannot be
+## read, e.g. a compressed texture without a CPU copy).
+func _tile_image(ts: TileSet, source_id: int, atlas: Vector2i) -> Image:
+	if ts == null or source_id < 0:
+		return null
+	var src: TileSetSource = ts.get_source(source_id)
+	if not (src is TileSetAtlasSource):
+		return null
+	var atlas_src := src as TileSetAtlasSource
+	if atlas_src.texture == null:
+		return null
+	var full: Image = atlas_src.texture.get_image()
+	if full == null:
+		return null
+	var region: Rect2i = atlas_src.get_tile_texture_region(atlas, 0)
+	if region.has_area() == false or region.end.x > full.get_width() or region.end.y > full.get_height():
+		return null
+	return full.get_region(region)
+
+
+## Number of pixels a detail tile repaints compared with the tile underneath it.
+## Counts only pixels the upper tile actually paints (alpha >= 0.5) whose colour
+## differs from the lower one by more than a rounding step.
+func _tile_pixel_delta(top_ts: TileSet, top_src: int, top_atlas: Vector2i,
+		base_ts: TileSet, base_src: int, base_atlas: Vector2i) -> int:
+	var top: Image = _tile_image(top_ts, top_src, top_atlas)
+	var base: Image = _tile_image(base_ts, base_src, base_atlas)
+	if top == null or base == null:
+		return -1
+	var w := mini(top.get_width(), base.get_width())
+	var h := mini(top.get_height(), base.get_height())
+	var differing := 0
+	for y in range(h):
+		for x in range(w):
+			var t: Color = top.get_pixel(x, y)
+			if t.a < 0.5:
+				continue
+			var b: Color = base.get_pixel(x, y)
+			if b.a < 0.5:
+				differing += 1
+				continue
+			if maxf(absf(t.r - b.r), maxf(absf(t.g - b.g), absf(t.b - b.b))) > 0.05:
+				differing += 1
+	return differing
 
 
 func _kind_set(fp: Dictionary) -> Array:
@@ -252,10 +354,12 @@ func _run() -> void:
 	var fp_start_b: Dictionary = _decor_fingerprint(ROOM_START_PATH)
 	var fp_room0_a: Dictionary = _decor_fingerprint(ROOM_0_PATH)
 	var fp_room0_b: Dictionary = _decor_fingerprint(ROOM_0_PATH)
-	_info("room_start props=%d kinds=%d floor=%d lights=%d" % [
-		fp_start_a["props"].size(), fp_start_a["kinds"], fp_start_a["cells"].size(), fp_start_a["lights"]])
-	_info("room_0     props=%d kinds=%d floor=%d lights=%d" % [
-		fp_room0_a["props"].size(), fp_room0_a["kinds"], fp_room0_a["cells"].size(), fp_room0_a["lights"]])
+	_info("room_start props=%d kinds=%d floor=%d lights=%d art_delta=%d noops=%d" % [
+		fp_start_a["props"].size(), fp_start_a["kinds"], fp_start_a["cells"].size(), fp_start_a["lights"],
+		int(fp_start_a["min_art_delta"]), int(fp_start_a["base_conflicts"])])
+	_info("room_0     props=%d kinds=%d floor=%d lights=%d art_delta=%d noops=%d" % [
+		fp_room0_a["props"].size(), fp_room0_a["kinds"], fp_room0_a["cells"].size(), fp_room0_a["lights"],
+		int(fp_room0_a["min_art_delta"]), int(fp_room0_a["base_conflicts"])])
 
 	_expect(fp_start_a["props"].size() >= MIN_PROPS,
 		"room_start decorated (%d props >= %d)" % [fp_start_a["props"].size(), MIN_PROPS])
@@ -269,6 +373,20 @@ func _run() -> void:
 		"room_start floor detail (%d tiles >= %d)" % [fp_start_a["cells"].size(), MIN_FLOOR_TILES])
 	_expect(fp_room0_a["cells"].size() >= MIN_FLOOR_TILES,
 		"room_0 floor detail (%d tiles >= %d)" % [fp_room0_a["cells"].size(), MIN_FLOOR_TILES])
+	# Every detail tile must actually change the pixel under it, and repaint
+	# enough of it to read (the shipped set was 16-21 px of 1024).
+	_expect(int(fp_start_a["base_conflicts"]) == 0,
+		"room_start floor detail never repeats the base tile (%d no-ops)" % int(fp_start_a["base_conflicts"]))
+	_expect(int(fp_room0_a["base_conflicts"]) == 0,
+		"room_0 floor detail never repeats the base tile (%d no-ops)" % int(fp_room0_a["base_conflicts"]))
+	_expect(int(fp_start_a["min_art_delta"]) >= MIN_FLOOR_ART_DELTA,
+		"room_start floor detail repaints %d px (>= %d)" % [int(fp_start_a["min_art_delta"]), MIN_FLOOR_ART_DELTA])
+	_expect(int(fp_room0_a["min_art_delta"]) >= MIN_FLOOR_ART_DELTA,
+		"room_0 floor detail repaints %d px (>= %d)" % [int(fp_room0_a["min_art_delta"]), MIN_FLOOR_ART_DELTA])
+	_expect(int(fp_start_a["negative_z"]) == 0,
+		"room_start props are not hidden behind the floor (%d with z_index<0)" % int(fp_start_a["negative_z"]))
+	_expect(int(fp_room0_a["negative_z"]) == 0,
+		"room_0 props are not hidden behind the floor (%d with z_index<0)" % int(fp_room0_a["negative_z"]))
 	_expect(fp_start_a["lights"] >= 1 and fp_start_a["lights"] <= MAX_LIGHTS,
 		"room_start lights in budget (%d)" % fp_start_a["lights"])
 	_expect(fp_room0_a["lights"] >= 1 and fp_room0_a["lights"] <= MAX_LIGHTS,
@@ -279,6 +397,17 @@ func _run() -> void:
 		"room fingerprints differ (structural variety)")
 	_expect(_kind_set(fp_start_a) != _kind_set(fp_room0_a),
 		"rooms use different prop sets %s vs %s" % [str(_kind_set(fp_start_a)), str(_kind_set(fp_room0_a))])
+	# ... and not just a different *order*: the W6 review measured 4 of 5 kinds
+	# shared, i.e. the "variety" was mostly the same props recoloured.
+	var _shared := 0
+	for k in _kind_set(fp_start_a):
+		if _kind_set(fp_room0_a).has(k):
+			_shared += 1
+	var _smaller := mini(_kind_set(fp_start_a).size(), _kind_set(fp_room0_a).size())
+	var _ratio := float(_shared) / float(maxi(1, _smaller))
+	_info("prop kind overlap %d/%d = %.2f" % [_shared, _smaller, _ratio])
+	_expect(_ratio <= MAX_SHARED_KIND_RATIO,
+		"rooms do not share most prop kinds (%.2f <= %.2f)" % [_ratio, MAX_SHARED_KIND_RATIO])
 	_expect(fp_start_a["min_spawn"] >= 14.0,
 		"room_start decor keeps spawn clear (%.0f px)" % fp_start_a["min_spawn"])
 	_expect(fp_room0_a["min_spawn"] >= 14.0,
@@ -352,6 +481,46 @@ func _run() -> void:
 		_budget.call("release", &"w6test")
 		_expect(bool(_budget.call("try_acquire", &"w6test")), "VfxBudget release frees a slot")
 		_budget.call("reset_key", &"w6test")
+		# Denial has to be observable on a *production* key too, not just the
+		# synthetic one above - the W6 review found spawned_count / denied_count
+		# had no reader anywhere in the repo.
+		var impact_limit: int = int(_budget.call("get_limit", &"impact"))
+		var impact_active0: int = int(_budget.call("active_count", &"impact"))
+		var impact_spawned0: int = int(_budget.call("spawned_count", &"impact"))
+		var impact_got := 0
+		for i in range(impact_limit + 3):
+			if bool(_budget.call("try_acquire", &"impact")):
+				impact_got += 1
+		_expect(impact_got == impact_limit - impact_active0,
+			"impact key caps at its limit (%d acquired of %d attempts, limit %d)"
+			% [impact_got, impact_limit + 3, impact_limit])
+		_expect(int(_budget.call("denied_count", &"impact")) == impact_limit + 3 - impact_got,
+			"impact key counts denials (%d)" % int(_budget.call("denied_count", &"impact")))
+		_expect(int(_budget.call("spawned_count", &"impact")) == impact_spawned0 + impact_got,
+			"impact key counts accepted spawns (%d)" % impact_got)
+		for i in range(impact_got):
+			_budget.call("release", &"impact")
+		_expect(int(_budget.call("active_count", &"impact")) == impact_active0,
+			"impact key returns to its baseline active count")
+		_budget.call("reset_key", &"impact")
+		_info("vfx budget snapshot=%s" % str(_budget.call("snapshot")))
+
+		# attach() must reclaim a slot even when the node never reaches the scene
+		# tree (InstanceResource.instance() only queues add_child, so a dead
+		# room-scoped parent used to leak the slot for the whole session).
+		var orphan := Node2D.new()
+		_budget.call("set_limit", &"w6orphan", 1)
+		_expect(bool(_budget.call("try_acquire", &"w6orphan")), "orphan probe acquired the only slot")
+		_budget.call("attach", orphan, &"w6orphan")
+		orphan.free()  # freed before it was ever added -> watchdog must release
+		for i in range(6):
+			await _frames(2)
+		_expect(int(_budget.call("active_count", &"w6orphan")) == 0,
+			"attach() releases the slot when an off-tree node is freed (%d active)"
+			% int(_budget.call("active_count", &"w6orphan")))
+		_expect(bool(_budget.call("try_acquire", &"w6orphan")),
+			"slot is usable again after the orphan was freed")
+		_budget.call("reset_key", &"w6orphan")
 
 	# --- 5. muzzle flash + hit spark ---------------------------------------
 	var muzzle: Node = weapon_manager.current_weapon.get_node_or_null("MuzzleFlash")
@@ -373,6 +542,25 @@ func _run() -> void:
 		await _frames(40)
 		_expect(int(_budget.call("active_count", &"muzzle")) == 0,
 			"muzzle flash budget released back (%d)" % int(_budget.call("active_count", &"muzzle")))
+		# Denials must be visible on the component, not only inside the budget:
+		# occupy the only slot by hand, keep firing, and the component's own
+		# flashes_denied counter has to move (before this it had no reader).
+		var saved_limit: int = int(_budget.call("get_limit", &"muzzle"))
+		_budget.call("set_limit", &"muzzle", 1)
+		var occupied: bool = bool(_budget.call("try_acquire", &"muzzle"))
+		var denied0: int = int(muzzle.get("flashes_denied"))
+		if occupied:
+			input_res.set_aim_direction(Vector2.RIGHT)
+			Input.action_press(action_res.action_1_action)
+			await _frames(24)
+			Input.action_release(action_res.action_1_action)
+			await _frames(2)
+		var denied1: int = int(muzzle.get("flashes_denied"))
+		if occupied:
+			_budget.call("release", &"muzzle")
+		_budget.call("set_limit", &"muzzle", saved_limit)
+		_expect(occupied and denied1 > denied0,
+			"MuzzleFlash counts budget denials (%d -> %d)" % [denied0, denied1])
 		input_res.set_aim_direction(Vector2.ZERO)
 
 	var bullet_probe: Node = (load(BULLET_SCENE_PATH) as PackedScene).instantiate()
@@ -400,29 +588,61 @@ func _run() -> void:
 	var vignette: CanvasItem = fx.get_node_or_null("Vignette")
 	_expect(vignette != null, "ScreenEffects has a low-health vignette")
 	if vignette != null:
+		# A CanvasItem's effective alpha is modulate * self_modulate. The shipped
+		# scene carried self_modulate = Color(1, 1, 1, 0), which multiplied the
+		# script-driven modulate.a straight back to zero - invisible in play, and
+		# invisible to a test that only read modulate.a. Assert the product.
+		_expect(vignette.self_modulate.a > 0.99,
+			"vignette keeps an opaque self_modulate (%.2f)" % vignette.self_modulate.a)
 		health.hp = health.max_hp
 		health.add_hp(-(health.max_hp * 0.85))
 		await _frames(20)
-		var low_alpha: float = vignette.modulate.a
+		var low_alpha: float = vignette.modulate.a * vignette.self_modulate.a
 		health.add_hp(health.max_hp)
 		await _frames(40)
-		var full_alpha: float = vignette.modulate.a
-		_info("vignette alpha low=%.2f full=%.2f" % [low_alpha, full_alpha])
+		var full_alpha: float = vignette.modulate.a * vignette.self_modulate.a
+		_info("vignette effective alpha low=%.2f full=%.2f" % [low_alpha, full_alpha])
 		_expect(low_alpha > 0.05, "low HP shows the vignette (%.2f)" % low_alpha)
 		_expect(full_alpha < 0.01, "full HP hides the vignette (%.2f)" % full_alpha)
+		# Geometry: a tiled 96x96 gradient repeats over the screen instead of
+		# darkening its edges once.
+		var vig_rect := vignette as TextureRect
+		if vig_rect != null:
+			_expect(vig_rect.stretch_mode != TextureRect.STRETCH_TILE,
+				"vignette is not tiled across the screen (stretch_mode=%d)" % vig_rect.stretch_mode)
+			_expect(vig_rect.texture != null
+					and vig_rect.texture.get_width() == vig_rect.texture.get_height(),
+					"vignette texture is square (radial gradient stays circular)")
+		# And the check that would have caught the original bug: real pixels.
+		await _vignette_pixel_check()
 
 	var hud_panel: Node = room.get_node_or_null("UI/VBoxContainer/HealthPanel")
 	_expect(hud_panel != null, "HUD health panel present")
 	if hud_panel != null:
-		var created0: Variant = hud_panel.get("tweens_created")
-		_expect(created0 != null, "HealthPanel reports a tweens_created counter")
-		if created0 != null:
-			for i in range(3):
-				health.add_hp(-3.0)
-				await _frames(3)
-			var created1: int = int(hud_panel.get("tweens_created"))
-			_expect(int(created0) == created1,
-				"HealthPanel reuses tweens across hits (%d -> %d)" % [int(created0), created1])
+		# The old assertion read a `tweens_created` counter that nothing ever
+		# wrote, so it could not fail. Two falsifiable checks instead: the script
+		# allocates no Tween at all, and its per-frame chase really does stop.
+		var src_text := ""
+		var f := FileAccess.open(HEALTH_PANEL_SCRIPT, FileAccess.READ)
+		if f != null:
+			# Scan the executable lines only - the file's own doc comment names
+			# the API it deliberately avoids.
+			while not f.eof_reached():
+				var line: String = f.get_line().lstrip(" \t")
+				if line.begins_with("#"):
+					continue
+				src_text += line + "\n"
+			f.close()
+		_expect(src_text.length() > 0, "HealthPanel source readable")
+		_expect(not src_text.contains("create_tween("),
+			"HealthPanel allocates no Tween per hit (source scan)")
+		_expect(not hud_panel.is_processing(), "HealthPanel idle with processing off")
+		for i in range(3):
+			health.add_hp(-3.0)
+			await _frames(2)
+		_expect(hud_panel.is_processing(), "HealthPanel processes while the bars chase")
+		await _frames(60)
+		_expect(not hud_panel.is_processing(), "HealthPanel stops processing once settled")
 
 	# --- 7. per-frame allocation while idle ---------------------------------
 	await _frames(30)
@@ -438,16 +658,26 @@ func _run() -> void:
 		"idle frames allocate no nodes (%d -> %d)" % [nodes_before, nodes_after])
 
 	# --- 8. difficulty guard ------------------------------------------------
+	# Player mobility is asserted with EXACT equality: a nerf (max_speed 60 -> 20)
+	# is a difficulty increase, and the old `<=` form printed "player speed
+	# unchanged (20)" while passing. Enemy mobility keeps the one-directional
+	# `<=` (a slower zombie is not a difficulty risk).
 	var player_stats: Resource = load("res://addons/top_down/resources/ActorStatsResource/player_stats.tres")
 	var zombie_stats: Resource = load("res://addons/top_down/resources/ActorStatsResource/zombie_stats.tres")
-	_expect(float(player_stats.get("max_speed")) <= BASE_PLAYER_MAX_SPEED,
-		"player speed unchanged (%.0f)" % float(player_stats.get("max_speed")))
-	_expect(float(player_stats.get("acceleration")) <= BASE_PLAYER_ACCEL,
-		"player accel unchanged (%.0f)" % float(player_stats.get("acceleration")))
+	_expect(absf(float(player_stats.get("max_speed")) - BASE_PLAYER_MAX_SPEED) < 0.001,
+		"player speed unchanged (%.0f == %.0f)" % [float(player_stats.get("max_speed")), BASE_PLAYER_MAX_SPEED])
+	_expect(absf(float(player_stats.get("acceleration")) - BASE_PLAYER_ACCEL) < 0.001,
+		"player accel unchanged (%.0f == %.0f)" % [float(player_stats.get("acceleration")), BASE_PLAYER_ACCEL])
 	_expect(float(zombie_stats.get("max_speed")) <= BASE_ZOMBIE_MAX_SPEED,
 		"zombie speed not increased (%.0f <= %.0f)" % [float(zombie_stats.get("max_speed")), BASE_ZOMBIE_MAX_SPEED])
 	_expect(float(zombie_stats.get("acceleration")) <= BASE_ZOMBIE_ACCEL,
 		"zombie accel not increased (%.0f <= %.0f)" % [float(zombie_stats.get("acceleration")), BASE_ZOMBIE_ACCEL])
+	# Authored resource first, then the live one: an earlier section of this test
+	# damages the player, so reading only the runtime resource could mask a change
+	# to the shipped baseline.
+	var authored_health: HealthResource = load(PLAYER_HEALTH_PATH)
+	_expect(authored_health != null and authored_health.max_hp >= BASE_PLAYER_MAX_HP,
+		"authored player max HP not reduced (%.0f)" % (authored_health.max_hp if authored_health else -1.0))
 	_expect(health.max_hp >= BASE_PLAYER_MAX_HP,
 		"player max HP not reduced (%.0f)" % health.max_hp)
 
@@ -476,6 +706,51 @@ func _run() -> void:
 	_expect(hinted, "standing on a door shows its approach hint")
 
 	_finish()
+
+
+## Renders the vignette in a child Godot process with a REAL renderer and samples
+## the saved frame. This test itself runs --headless (dummy renderer, no pixels),
+## which is exactly how a vignette that rendered nothing passed every property
+## assertion in the W6 baseline.
+func _vignette_pixel_check() -> void:
+	var exe: String = OS.get_executable_path()
+	if exe.is_empty():
+		_info("vignette pixel check skipped (no engine executable path)")
+		return
+	var out_path: String = OS.get_user_data_dir().path_join(VIGNETTE_PROBE_IMAGE)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://" + VIGNETTE_PROBE_IMAGE))
+	var args := PackedStringArray([
+		"--path", ProjectSettings.globalize_path("res://"),
+		"--fixed-fps", "60", "--rendering-driver", "opengl3",
+		"--quit-after", "1800", VIGNETTE_PROBE_SCENE])
+	var output := PackedStringArray()
+	var code: int = OS.execute(exe, args, output, true)
+	_info("vignette probe exit=%d %s" % [code, _probe_line(output)])
+	if code != 0:
+		_expect(false, "vignette probe rendered (exit=%d)" % code)
+		return
+	var img: Image = Image.load_from_file(out_path)
+	if img == null:
+		_expect(false, "vignette probe image readable at %s" % out_path)
+		return
+	# The probe clears to mid grey and the vignette colour is red, so the green /
+	# blue channels carry the tint.
+	var corner: Color = img.get_pixel(2, 2)
+	var centre: Color = img.get_pixel(img.get_width() >> 1, img.get_height() >> 1)
+	var corner_delta: float = absf(corner.g - 0.5) + absf(corner.b - 0.5)
+	var centre_delta: float = absf(centre.g - 0.5) + absf(centre.b - 0.5)
+	_info("vignette pixels corner=%s centre=%s" % [str(corner), str(centre)])
+	_expect(corner_delta >= 0.10,
+		"rendered frame darkens the corners (delta %.3f over grey)" % corner_delta)
+	_expect(centre_delta <= 0.02,
+		"rendered frame stays clear at the centre (delta %.3f)" % centre_delta)
+
+
+func _probe_line(output: PackedStringArray) -> String:
+	for line in output:
+		if line.begins_with("W6_PROBE"):
+			return line
+	return "(no W6_PROBE line)"
 
 
 func _finish() -> void:

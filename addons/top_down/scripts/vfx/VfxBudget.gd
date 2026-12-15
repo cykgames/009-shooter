@@ -4,21 +4,25 @@ extends Node
 ##
 ## Registered as the `VfxBudget` autoload so every spawner shares one cap and
 ## the numbers are readable from tools/tests without instrumenting each caller.
-## A caller acquires a slot before spawning and the slot is released
-## automatically when the effect node leaves the tree (pool return or free), so
-## a pooled effect can never leak budget. Deliberately has no _process().
+## A caller acquires a slot before spawning and the slot is released when the
+## effect node leaves the tree (pool return or free) - or, if the node never made
+## it into the tree at all, by the watchdog in attach(). Deliberately has no
+## _process().
 
 ## Limit used for keys that never called set_limit().
 @export var default_limit:int = 16
+
+## How many deferred checks an effect gets before the budget assumes it never
+## reached the scene tree and reclaims its slot (see attach()).
+@export var attach_grace_frames:int = 30
 
 var _limits:Dictionary = {}
 var _active:Dictionary = {}
 var _spawned:Dictionary = {}
 var _denied:Dictionary = {}
 
-func _ready()->void:
-	# Pure bookkeeping: never schedule a process callback.
-	set_process(false)
+# Deliberately no _process(): this autoload is pure bookkeeping, every number is
+# updated by the callers and read by tools/tests.
 
 func set_limit(key:StringName, limit:int)->void:
 	_limits[key] = maxi(1, limit)
@@ -39,12 +43,45 @@ func try_acquire(key:StringName)->bool:
 func release(key:StringName)->void:
 	_active[key] = maxi(0, int(_active.get(key, 0)) - 1)
 
-## Release the slot when `node` leaves the tree. Each acquire attaches exactly
-## one one-shot listener, matching the single release.
+## Release the slot owned by `node` exactly once, whichever end it has.
+##
+## The normal path is tree_exiting (pool return or free while inside the tree).
+## That alone is not enough: InstanceResource.instance() only queues the node
+## (add_child.call_deferred), so if the room-scoped parent reference is already
+## gone when the deferred add runs, the node never enters the tree, tree_exiting
+## never fires, and the slot is lost for the whole session (VfxBudget is an
+## autoload and nothing resets these keys in production). The watchdog below
+## covers that case: it re-checks the node every frame until it either enters the
+## tree (tree_exiting then owns the release) or disappears / times out.
 func attach(node:Node, key:StringName)->void:
 	if node == null:
 		return
-	node.tree_exiting.connect(release.bind(key), CONNECT_ONE_SHOT)
+	# Shared one-shot latch: tree_exiting and the watchdog can both fire, and a
+	# pooled node can be re-attached later; only the first release counts.
+	var _latch:Dictionary = {"done": false}
+	var _release:Callable = func()->void:
+		if _latch.done:
+			return
+		_latch.done = true
+		release(key)
+	node.tree_exiting.connect(_release, CONNECT_ONE_SHOT)
+	if not node.is_inside_tree():
+		_watch_attach.call_deferred(weakref(node), key, _release, 0)
+
+func _watch_attach(node_ref:WeakRef, key:StringName, release_once:Callable, attempt:int)->void:
+	var _node:Object = node_ref.get_ref()
+	if _node == null:
+		# Freed before it was ever added to the tree.
+		release_once.call()
+		return
+	if (_node as Node).is_inside_tree():
+		# tree_exiting is guaranteed from now on.
+		return
+	if attempt < attach_grace_frames:
+		_watch_attach.call_deferred(node_ref, key, release_once, attempt + 1)
+	else:
+		# Orphaned: the deferred add never happened.
+		release_once.call()
 
 func active_count(key:StringName)->int:
 	return int(_active.get(key, 0))

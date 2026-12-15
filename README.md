@@ -13,9 +13,13 @@ Part of the [cykgames](https://github.com/cykgames) series — game #009.
 - Based on [nezvers/Godot-GameTemplate](https://github.com/nezvers/Godot-GameTemplate)
   (MIT License — see [LICENSE](LICENSE)). The template lives in
   `addons/top_down` and `addons/great_games_library`.
-- All game assets (sprites, sounds, music) are made by the template author
+- Most game assets (sprites, sounds, music) are made by the template author
   (nezvers) and are free to modify and use in commercial products per the
-  upstream README; they may not be sold as your own creation.
+  upstream README; they may not be sold as your own creation. Two bundled sets
+  are **not** nezvers' work and are listed with their licences in
+  [CREDITS.md](CREDITS.md#third-party-media-bundled-by-the-upstream-template-not-authored-by-it)
+  — Kenney's Input Prompts (CC0) and the W6 art pack generated in this repo
+  (CC0).
 - Touch joystick adapted from `002-obby` (by cykbot9).
 
 ## Controls
@@ -96,11 +100,18 @@ Android notes:
 ## Project layout
 
 - `addons/top_down` — the game (rooms, actors, weapons, UI, waves).
-- `addons/great_games_library` — generic resource/node framework (kept as-is;
-  SoundManager/Music autoloads depend on it).
+- `addons/great_games_library` — generic resource/node framework
+  (SoundManager/Music autoloads depend on it). **Not** kept as-is:
+  `resources/InstanceResource/InstanceResource.gd` carries this repo's pool
+  reuse counters and the acquire-after-add parenting path, so an upstream
+  re-sync must re-apply them (see [CREDITS.md](CREDITS.md#modified-upstream-mit-files)).
 - `addons/top_down/scripts/ui/touch` — mobile twin-stick controls
   (`TouchControls`, `Joystick`, `TouchState` autoload).
-- `tools/test_shooter.tscn/.gd` — headless gameplay regression.
+- `tools/test_shooter.tscn/.gd` — headless gameplay regression (plus
+  `test_door_transition`, `test_retry_inventory`, `test_touch_events`).
+- `tools/w6_polish_test.tscn/.gd` — W6 polish structural gate; it launches
+  `tools/w6_vignette_probe.tscn` in a real-renderer child process to assert on
+  rendered pixels.
 - `docs/CHECKPOINT.md` — build/verification checkpoint.
 - `build/` — exported APK + headless logs (gitignored).
 

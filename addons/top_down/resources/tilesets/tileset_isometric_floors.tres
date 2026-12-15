@@ -1,6 +1,8 @@
-[gd_resource type="TileSet" load_steps=3 format=3 uid="uid://0syvqkf8xvq7"]
+[gd_resource type="TileSet" load_steps=5 format=3 uid="uid://0syvqkf8xvq7"]
 
 [ext_resource type="Texture2D" uid="uid://bsafna1cydkey" path="res://addons/top_down/assets/images/tilesets/tileset_isometric_floor.png" id="1_ounjj"]
+
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/tilesets/floor_detail_w6.png" id="90_w6dettex"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_63ubm"]
 texture = ExtResource("1_ounjj")
@@ -165,6 +167,18 @@ texture_region_size = Vector2i(32, 32)
 3:3/0/terrains_peering_bit/top_corner = 0
 3:3/0/terrains_peering_bit/top_right_side = 0
 
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_w6det"]
+texture = ExtResource("90_w6dettex")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -7)
+1:0/0 = 0
+1:0/0/texture_origin = Vector2i(0, -7)
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(0, -7)
+3:0/0 = 0
+3:0/0/texture_origin = Vector2i(0, -7)
+
 [resource]
 tile_shape = 1
 tile_layout = 5
@@ -176,3 +190,4 @@ terrain_set_0/terrain_0/color = Color(1, 0.95, 0, 1)
 custom_data_layer_0/name = ""
 custom_data_layer_0/type = 0
 sources/1 = SubResource("TileSetAtlasSource_63ubm")
+sources/2 = SubResource("TileSetAtlasSource_w6det")

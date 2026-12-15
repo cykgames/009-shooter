@@ -1,0 +1,8 @@
+# Tooling-only dependencies. Nothing here is packaged into the APK; the game
+# itself has no third-party runtime dependency (Godot 4.7 + this repo only).
+#
+# tools/gen_w6_assets.py and tools/gen_ui_textures.py rasterise PNGs through
+# Pillow. The W6 art pack is byte-deterministic within a Pillow major line
+# (verified on 13.0.0); zlib/IDAT output can change across majors, so the range
+# below is what makes `python tools/gen_w6_assets.py` reproducible.
+Pillow>=11,<14

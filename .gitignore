@@ -14,7 +14,12 @@ export.cfg
 data_*/
 mono_crash.*.json
 *.tmp
-*.apk
+*.apk
+
 
 # Exported builds / headless logs
 build/
+
+# Python tooling caches (tools/*.py)
+__pycache__/
+*.pyc

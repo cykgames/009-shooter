@@ -3,7 +3,6 @@
 [ext_resource type="Texture2D" path="res://addons/top_down/assets/images/props/decal_stain_0.png" id="1_stain"]
 
 [node name="DecalStain" type="Node2D"]
-z_index = -1
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("1_stain")

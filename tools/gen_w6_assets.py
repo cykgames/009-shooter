@@ -32,6 +32,16 @@ METAL_D = (96, 96, 116)
 BONE = (222, 214, 190)
 BONE_D = (168, 158, 136)
 INK = (26, 22, 20)
+# Chipped-edge / dust highlight. Deliberately far above the floor value: the
+# rooms are lit with a dark isometric floor (91,83,125), and a decal drawn only
+# in INK averages 1.6:1 against it, i.e. it is invisible in play. Every decal
+# below pairs its dark marks with this value so the covered-pixel mean contrast
+# clears 3:1 (asserted in check_contrast()).
+CHIPPED = (206, 200, 224)
+FLOOR_BASE = (91, 83, 125)
+FLOOR_MID = (57, 41, 70)
+DETAIL_INK = (18, 12, 26)
+DETAIL_LIT = (200, 192, 222)
 
 
 def rgba(c, a=255):
@@ -230,26 +240,41 @@ def make_vignette(size=96):
 # --------------------------------------------------------------------------
 
 def make_crack(w, h, phase):
+    """Floor crack: a dark fissure with a chipped light edge.
+
+    The highlight is not cosmetic polish - on the (91,83,125) floor an ink-only
+    decal measures 1.58:1 mean contrast and cannot be seen while the camera
+    moves, which is what the W6 review reported. Pairing every dark run with a
+    CHIPPED pixel lifts the covered-pixel mean above 3:1.
+    """
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    dark = rgba(INK, 200)
-    soft = rgba(INK, 110)
+    dark = rgba(INK)
+    lit = rgba(CHIPPED)
     x, y = 0, h // 2
     while x < w:
         put(img, x, y, dark)
-        put(img, x, min(h - 1, y + 1), soft)
+        put(img, x, y + 1, dark)
+        put(img, x, y + 2, lit)
         x += 1
         if (x + phase) % 3 == 0:
-            y = max(0, min(h - 1, y + (1 if (x + phase) % 2 else -1)))
+            y = max(0, min(h - 3, y + (1 if (x + phase) % 2 else -1)))
     bx, by = w // 2, y
     for i in range(1, max(2, w // 4)):
-        put(img, min(w - 1, bx + i), max(0, min(h - 1, by - i)), rgba(INK, 150))
+        put(img, min(w - 1, bx + i), max(0, by - i), dark)
+        put(img, min(w - 1, bx + i), max(0, by - i) + 1, lit)
     return img
 
 
 def make_stain(w, h):
+    """Pale dried-fluid blotch with a mid-tone splash ring.
+
+    Same contrast rule as make_crack(): a dark red stain on a dark floor is a
+    1.29:1 no-op, so the body is a pale dust tone and only the ring sits lower
+    (still above the floor value).
+    """
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    col = (96, 24, 24, 150)
-    edge = (64, 16, 16, 110)
+    col = (206, 198, 216, 230)
+    edge = (160, 152, 182, 255)
     c = (w / 2.0, h / 2.0)
     for y in range(h):
         for x in range(w):
@@ -275,6 +300,157 @@ def make_door_hint():
             strip.putpixel((i * 8 + 1 + k, 5 - k + off), dim)
             strip.putpixel((i * 8 + 7 - k, 5 - k + off), dim)
     return strip
+
+
+# --------------------------------------------------------------------------
+# floor detail (TileDecorLayer tiles, 32x32 atlas region, transparent except
+# the marks so the base floor shows through)
+# --------------------------------------------------------------------------
+
+def iso_diamond_span(y, w=32, cell_h=16):
+    """(x0, x1) exclusive span of the isometric floor diamond on row y.
+
+    Follows the room tileset's 32x16 cell metrics (row width grows 4 px per row:
+    4*min(y, 16-y) + 2, capped at the tile width). These are tile *metrics* - no
+    pixel data is read out of any existing art.
+    """
+    if y > cell_h:
+        return None
+    width = min(w, 4 * min(y, cell_h - y) + 2)
+    x0 = (w - width) // 2
+    return (x0, x0 + width)
+
+
+def _paint(img, x, y, c):
+    span = iso_diamond_span(y)
+    if span is not None and span[0] <= x < span[1]:
+        img.putpixel((x, y), c)
+
+
+def make_floor_detail(variant):
+    """One 32x32 floor-detail tile.
+
+    The W6 review measured the previous detail set (atlas row 3 of the room
+    tileset) at 16-21 differing pixels per 32x32 tile - a 1-2% tint patch that
+    only read as a grid artefact, and partly a literal no-op because the palette
+    contained the base tile itself. Every variant here carries a real value step
+    (dark marks + a lit chipped edge, clipped to the floor diamond) and is
+    verified by check_contrast() below.
+    """
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    if variant == 0:  # long crack with a branch, running across the tile
+        y = 8
+        for x in range(1, 31):
+            if x % 6 == 0:
+                y += 1
+            elif x % 7 == 0:
+                y -= 1
+            y = max(3, min(12, y))
+            for dy in (0, 1):
+                _paint(img, x, y + dy, DETAIL_INK)
+            for dy in (2, 3):
+                _paint(img, x, y + dy, DETAIL_LIT)
+        bx, by = 19, y
+        for i in range(1, 8):
+            for dy in (0, 1):
+                _paint(img, bx + i, by - i + dy, DETAIL_INK)
+            _paint(img, bx + i, by - i - 1, DETAIL_LIT)
+    elif variant == 1:  # two crossing iso-axis cracks
+        for t in range(-6, 7):
+            x, y = 16 + t * 2, 7 + t
+            for dx in (0, 1):
+                _paint(img, x + dx, y, DETAIL_INK)
+                _paint(img, x + dx, y + 1, DETAIL_INK)
+                _paint(img, x + dx, y + 2, DETAIL_LIT)
+                _paint(img, x + dx, y + 3, DETAIL_LIT)
+        for t in range(-5, 6):
+            x, y = 16 - t * 2, 10 + t
+            for dx in (0, 1):
+                _paint(img, x + dx, y, DETAIL_INK)
+                _paint(img, x + dx, y + 1, DETAIL_LIT)
+    elif variant == 2:  # grout shadow along the two lower cell edges
+        for x in range(0, 17):
+            y = 8 + x // 2
+            _paint(img, x, y, DETAIL_INK)
+            _paint(img, x, y - 1, DETAIL_INK)
+            _paint(img, x, y - 2, DETAIL_LIT)
+        for x in range(16, 32):
+            y = 24 - x // 2
+            _paint(img, x, y, DETAIL_INK)
+            _paint(img, x, y - 1, DETAIL_INK)
+            _paint(img, x, y - 2, DETAIL_LIT)
+    else:  # pockmarked / pitted surface
+        pits = [(8, 8), (12, 6), (16, 10), (20, 7), (24, 9), (10, 11),
+                (18, 12), (14, 8), (22, 12), (26, 7), (6, 10), (16, 5)]
+        for px, py in pits:
+            for dx in range(2):
+                for dy in range(2):
+                    _paint(img, px + dx, py + dy, DETAIL_INK)
+            for dx in range(2):
+                _paint(img, px + dx, py + 2, DETAIL_LIT)
+                _paint(img, px + 2, py + dx, DETAIL_LIT)
+    return img
+
+
+def make_floor_detail_strip():
+    strip = Image.new("RGBA", (128, 32), (0, 0, 0, 0))
+    for v in range(4):
+        strip.paste(make_floor_detail(v), (v * 32, 0))
+    return strip
+
+
+# --------------------------------------------------------------------------
+# legibility gate
+# --------------------------------------------------------------------------
+
+def _wcag_lum(c):
+    def chan(v):
+        s = v / 255.0
+        return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+    r, g, b = (chan(v) for v in c[:3])
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _over(fg, bg):
+    a = fg[3] / 255.0
+    return tuple(fg[i] * a + bg[i] * (1.0 - a) for i in range(3))
+
+
+def _ratio(l1, l2):
+    hi, lo = max(l1, l2), min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def check_contrast(name, img, tile=None, min_mean=3.0, min_px=30, min_fraction=0.0):
+    """Fail the build if a decal / floor-detail sheet stops reading on the floor.
+
+    Mean WCAG contrast is taken over the covered (alpha > 0) pixels after
+    compositing onto FLOOR_BASE - the same metric the W6 visual review used, so
+    the numbers quoted in CREDITS.md can be re-measured with the same tool.
+    Coverage is checked as a fraction of the sheet (a 12x10 decal and a 32x32
+    tile cannot share an absolute pixel floor).
+    """
+    box = (0, 0, img.width, img.height) if tile is None else (tile * 32, 0, tile * 32 + 32, 32)
+    bg_l = _wcag_lum(FLOOR_BASE)
+    total = 0.0
+    covered = 0
+    for y in range(box[1], box[3]):
+        for x in range(box[0], box[2]):
+            px = img.getpixel((x, y))
+            if px[3] == 0:
+                continue
+            covered += 1
+            total += _ratio(_wcag_lum(_over(px, FLOOR_BASE)), bg_l)
+    mean = total / covered if covered else 0.0
+    area = (box[2] - box[0]) * (box[3] - box[1])
+    if covered < min_px or covered < min_fraction * area:
+        raise SystemExit("%s: only %d covered px of %d (need >= %d px / %.0f%%)"
+                         % (name, covered, area, min_px, min_fraction * 100))
+    if mean < min_mean:
+        raise SystemExit("%s: mean contrast %.2f:1 over %d px (need >= %.1f:1)"
+                         % (name, mean, covered, min_mean))
+    print("legible %-34s mean %.2f:1 over %d px (%.0f%% coverage)"
+          % (name, mean, covered, 100.0 * covered / area))
 
 
 # --------------------------------------------------------------------------
@@ -309,6 +485,7 @@ def main() -> None:
         (images / "props/decal_crack_1.png", make_crack(12, 10, 1)),
         (images / "props/decal_stain_0.png", make_stain(14, 10)),
         (images / "misc/door_hint_strip2.png", make_door_hint()),
+        (images / "tilesets/floor_detail_w6.png", make_floor_detail_strip()),
     ]
     total = 0
     for path, img in jobs:
@@ -319,6 +496,17 @@ def main() -> None:
         print("wrote %-58s %2dx%-2d %5d B" % (
             path.relative_to(repo).as_posix(), img.width, img.height, size))
     print("TOTAL new asset bytes:", total)
+
+    # Legibility gate: the W6 review measured the previous decal / floor-detail
+    # set at 1.29-1.58:1 against the room floor (i.e. invisible in motion). Keep
+    # that from silently coming back.
+    check_contrast("decal_crack_0.png", make_crack(16, 10, 0), min_fraction=0.25)
+    check_contrast("decal_crack_1.png", make_crack(12, 10, 1), min_fraction=0.25)
+    check_contrast("decal_stain_0.png", make_stain(14, 10), min_fraction=0.25)
+    strip = make_floor_detail_strip()
+    for v in range(4):
+        check_contrast("floor_detail_w6.png tile %d" % v, strip, tile=v,
+                       min_mean=3.0, min_px=80)
 
 
 if __name__ == "__main__":

@@ -64,6 +64,10 @@ func _on_shoot()->void:
 	
 	var _node:Node = flash_instance_resource.instance(_config_callback)
 	if _node == null:
+		# Same contract as ProjectileImpact.spawn(): an effect that was never
+		# created must hand its slot straight back, or the cap shrinks per miss.
+		if _budget != null:
+			_budget.call("release", budget_key)
 		return
 	flashes_spawned += 1
 	if _budget != null:

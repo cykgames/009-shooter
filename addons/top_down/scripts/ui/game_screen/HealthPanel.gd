@@ -9,12 +9,13 @@ extends Node
 
 @export var tween_time:float = 0.5
 
-## Number of Tweens this component allocated. Damage animation is integrated in
-## _process() (only while a bar is actually moving) instead of creating two new
-## Tweens on every hp_changed, so this stays 0 for the whole session while the
-## visible result - a cubic ease-out foreground bar and a cubic ease-in middle
-## bar chasing the new HP value - is unchanged.
-var tweens_created:int
+## Damage animation is integrated in _process() (only while a bar is actually
+## moving) instead of creating two new Tweens on every hp_changed, so a long
+## fight allocates nothing while the visible result - a cubic ease-out foreground
+## bar and a cubic ease-in middle bar chasing the new HP value - is unchanged.
+## The no-Tween property is asserted by tools/w6_polish_test.gd, which scans this
+## file for `create_tween(` and watches is_processing() across hits (a counter
+## that is never written cannot fail, so there is deliberately no counter here).
 
 var value_front:float
 var value_middle:float

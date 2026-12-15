@@ -49,7 +49,7 @@ unicode = 91
 
 [node name="FloorDecorLayer" type="TileMapLayer" parent="Background"]
 tile_set = ExtResource("90_w6floors")
-collision_mode = 0
+collision_enabled = false
 
 [node name="ObstacleLayer" parent="Background" instance=ExtResource("2_ug67p")]
 
@@ -75,6 +75,7 @@ reference_node = NodePath("..")
 reference_resource = ExtResource("4_8dmxv")
 
 [node name="Decor" type="Node2D" parent="."]
+y_sort_enabled = true
 
 [node name="WallLayer_Ysorted" parent="." instance=ExtResource("2_ug67p")]
 y_sort_enabled = true

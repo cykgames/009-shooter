@@ -61,7 +61,11 @@ func _init_session() -> void:
 	rng.randomize()
 	var hi: int = rng.randi()
 	var lo: int = rng.randi()
-	_nonce = ((hi << 32) | (lo & 0xFFFFFFFF)) & 0xFFFFFFFFFFFFFFFF
+	# hi/lo are 32-bit randi() values, so the shift/or already yields exactly 64
+	# bits. An extra `& 0xFFFFFFFFFFFFFFFF` here was both a no-op and a GDScript
+	# literal error ("Cannot represent 0xFFFFFFFFFFFFFFFF as a 64-bit signed
+	# integer"), which printed 4 errors on every boot.
+	_nonce = (hi << 32) | (lo & 0xFFFFFFFF)
 	if Engine.has_singleton("JavaClassWrapper"):
 		var jw = Engine.get_singleton("JavaClassWrapper")
 		var sc = jw.wrap("android.os.SystemClock")
