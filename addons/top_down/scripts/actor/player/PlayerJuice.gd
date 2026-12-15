@@ -25,7 +25,12 @@ func _ready()->void:
 func _on_damaged()->void:
 	assert(screen_flash_animation_player.node != null, "reference is not set")
 	# TODO: find a way to expose what functions are available
-	screen_flash_animation_player.node.play("white_flash")
+	# Taking damage reads as *damage* (red), dealing it keeps the neutral flash.
+	var _animation_player:AnimationPlayer = screen_flash_animation_player.node
+	if _animation_player.has_animation(&"red_flash"):
+		_animation_player.play("red_flash")
+	else:
+		_animation_player.play("white_flash")
 	player_damage_shake.play()
 
 ## Receives data for every damage dealt

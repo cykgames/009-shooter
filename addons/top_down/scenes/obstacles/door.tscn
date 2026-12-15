@@ -1,9 +1,12 @@
-[gd_scene load_steps=4 format=3 uid="uid://dcon4vj7ampja"]
+[gd_scene load_steps=7 format=3 uid="uid://dcon4vj7ampja"]
 
 [ext_resource type="Script" path="res://addons/top_down/scripts/obstackles/SceneEntry.gd" id="1_5v2au"]
 [ext_resource type="Resource" uid="uid://c5cbxaiec2jk1" path="res://addons/top_down/resources/global_resources/scene_transition_resource.tres" id="2_6cjvb"]
 [ext_resource type="Texture2D" uid="uid://yijv8vg6os5c" path="res://addons/top_down/assets/images/misc/stairs_strip2.png" id="2_8brmw"]
 
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/misc/door_hint_strip2.png" id="90_w6hint"]
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/vfx/light_glow_32.png" id="90_w6glow"]
+[ext_resource type="Script" path="res://addons/top_down/scripts/obstackles/DoorAffordance.gd" id="90_w6dooraff"]
 [node name="Stairs" type="Area2D"]
 disable_mode = 2
 collision_layer = 0
@@ -20,3 +23,21 @@ position = Vector2(-16, -8)
 texture = ExtResource("2_8brmw")
 centered = false
 hframes = 2
+
+[node name="Hint" type="Sprite2D" parent="."]
+position = Vector2(0, -20)
+modulate = Color(1, 1, 1, 0)
+texture = ExtResource("90_w6hint")
+hframes = 2
+
+[node name="Glow" type="PointLight2D" parent="."]
+position = Vector2(0, -8)
+energy = 0.5
+texture = ExtResource("90_w6glow")
+texture_scale = 1.6
+
+[node name="DoorAffordance" type="Node" parent="." node_paths=PackedStringArray("area", "hint", "glow")]
+script = ExtResource("90_w6dooraff")
+area = NodePath("..")
+hint = NodePath("../Hint")
+glow = NodePath("../Glow")

@@ -1,0 +1,57 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/vfx/spark_strip4.png" id="1_spark"]
+[ext_resource type="Script" path="res://addons/great_games_library/resources/InstanceResource/PoolNode.gd" id="2_pool"]
+
+[sub_resource type="Animation" id="Animation_spark"]
+resource_name = "animate"
+length = 0.2
+step = 0.025
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Sprite2D:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.1, 0.15),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("PoolNode")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.2),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"pool_return"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_spark"]
+_data = {
+&"animate": SubResource("Animation_spark")
+}
+
+[node name="HitSpark" type="Node2D"]
+z_index = 4
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+offset = Vector2(0, -2)
+texture = ExtResource("1_spark")
+hframes = 4
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("AnimationLibrary_spark")
+autoplay = &"animate"
+
+[node name="PoolNode" type="Node" parent="." node_paths=PackedStringArray("ready_nodes", "animation_player_list")]
+script = ExtResource("2_pool")
+ready_nodes = [NodePath("../AnimationPlayer")]
+animation_player_list = [NodePath("../AnimationPlayer")]

@@ -24,6 +24,8 @@ config/icon="res://icon.png"
 
 TouchState="*res://addons/top_down/scripts/ui/touch/TouchState.gd"
 
+VfxBudget="*res://addons/top_down/scripts/vfx/VfxBudget.gd"
+
 CykTest="*res://CykTest.gd"
 
 SoundManager="*res://addons/top_down/scenes/autoloads/sound_manager.tscn"

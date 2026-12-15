@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3 uid="uid://cpjckxc4g3s0w"]
+[gd_scene load_steps=31 format=3 uid="uid://cpjckxc4g3s0w"]
 
 [ext_resource type="PackedScene" uid="uid://b7epulhnnr8d3" path="res://addons/top_down/scenes/tile_layers/floor_layer.tscn" id="1_61pqv"]
 [ext_resource type="PackedScene" uid="uid://cj0ewvpy5oege" path="res://addons/top_down/scenes/tile_layers/obstacle_layer.tscn" id="2_ug67p"]
@@ -27,6 +27,7 @@
 [ext_resource type="Script" path="res://addons/top_down/scripts/game/GameOverDetect.gd" id="21_sfjnq"]
 [ext_resource type="Script" path="res://addons/great_games_library/nodes/utility/DebugDraw.gd" id="26_l7fet"]
 
+[ext_resource type="TileSet" path="res://addons/top_down/resources/tilesets/tileset_isometric_floors.tres" id="90_w6floors"]
 [sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_pkurn"]
 points = PackedVector2Array(-16, 0, 0, 8, 16, 0, 0, -8)
 
@@ -45,6 +46,10 @@ unicode = 91
 [node name="Background" type="Node2D" parent="."]
 
 [node name="FloorLayer" parent="Background" instance=ExtResource("1_61pqv")]
+
+[node name="FloorDecorLayer" type="TileMapLayer" parent="Background"]
+tile_set = ExtResource("90_w6floors")
+collision_mode = 0
 
 [node name="ObstacleLayer" parent="Background" instance=ExtResource("2_ug67p")]
 
@@ -68,6 +73,8 @@ reference_resource = ExtResource("4_fabx6")
 script = ExtResource("3_7ky5u")
 reference_node = NodePath("..")
 reference_resource = ExtResource("4_8dmxv")
+
+[node name="Decor" type="Node2D" parent="."]
 
 [node name="WallLayer_Ysorted" parent="." instance=ExtResource("2_ug67p")]
 y_sort_enabled = true

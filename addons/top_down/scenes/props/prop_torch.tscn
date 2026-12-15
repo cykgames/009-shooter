@@ -1,0 +1,49 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/props/prop_torch.png" id="1_torch"]
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/vfx/torch_flame_strip4.png" id="2_flame"]
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/vfx/light_glow_32.png" id="3_glow"]
+
+[sub_resource type="Animation" id="Animation_burn"]
+resource_name = "burn"
+length = 0.5
+loop_mode = 1
+step = 0.125
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Flame:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.125, 0.25, 0.375),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_torch"]
+_data = {
+&"burn": SubResource("Animation_burn")
+}
+
+[node name="PropTorch" type="Node2D"]
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+offset = Vector2(0, -9)
+texture = ExtResource("1_torch")
+
+[node name="Flame" type="Sprite2D" parent="."]
+texture = ExtResource("2_flame")
+hframes = 4
+offset = Vector2(0, -17)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("AnimationLibrary_torch")
+autoplay = &"burn"
+
+[node name="Light" type="PointLight2D" parent="."]
+position = Vector2(0, -15)
+texture = ExtResource("3_glow")
+energy = 0.7
+texture_scale = 1.5

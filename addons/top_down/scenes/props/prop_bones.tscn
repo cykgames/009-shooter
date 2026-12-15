@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/props/prop_bones.png" id="1_bones"]
+
+[node name="PropBones" type="Node2D"]
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+offset = Vector2(0, -4)
+texture = ExtResource("1_bones")

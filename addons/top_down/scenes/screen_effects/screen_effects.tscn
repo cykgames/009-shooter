@@ -1,8 +1,10 @@
-[gd_scene load_steps=6 format=3 uid="uid://bqh7iwpl0s1ha"]
+[gd_scene load_steps=9 format=3 uid="uid://bqh7iwpl0s1ha"]
 
 [ext_resource type="Script" path="res://addons/great_games_library/resources/ReferenceNodeResource/ReferenceNodeSetter.gd" id="1_qdpw6"]
 [ext_resource type="Resource" uid="uid://diqvd4u0lbw7h" path="res://addons/top_down/resources/CommandNodeResource/color_flash.tres" id="2_x72oy"]
 
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/vfx/vignette_96.png" id="90_w6vig_tex"]
+[ext_resource type="Script" path="res://addons/top_down/scripts/vfx/LowHealthVignette.gd" id="90_w6vig_scr"]
 [sub_resource type="Animation" id="Animation_bpyts"]
 resource_name = "RESET"
 tracks/0/type = "value"
@@ -34,9 +36,27 @@ tracks/0/keys = {
 "values": [Color(1, 1, 1, 0.65098), Color(1, 1, 1, 0)]
 }
 
+[sub_resource type="Animation" id="Animation_red_flash"]
+resource_name = "red_flash"
+length = 0.4
+step = 0.02
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("../DamageFlash:color")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.08, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 0.12, 0.12, 0.55), Color(1, 0.12, 0.12, 0.4), Color(1, 0.12, 0.12, 0)]
+}
+
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_40epg"]
 _data = {
 "RESET": SubResource("Animation_bpyts"),
+"red_flash": SubResource("Animation_red_flash"),
 "white_flash": SubResource("Animation_ch3u1")
 }
 
@@ -60,3 +80,24 @@ libraries = {
 script = ExtResource("1_qdpw6")
 reference_node = NodePath("..")
 reference_resource = ExtResource("2_x72oy")
+
+[node name="DamageFlash" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.12, 0.12, 0)
+
+[node name="Vignette" type="TextureRect" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("90_w6vig_tex")
+stretch_mode = 1
+script = ExtResource("90_w6vig_scr")

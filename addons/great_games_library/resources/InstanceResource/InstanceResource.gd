@@ -20,6 +20,13 @@ var active_list:Array[Node]
 ## Inactive scenes with a PoolNode are put in the list, to pull out when a new one is needed, instead of instancing every time.
 var pool_list:Array[Node]
 
+## Pooling observability counters (W6). pool_hits = instance served from
+## pool_list, pool_misses = instance that had to instantiate the scene. Not
+## exported on purpose: they are runtime state and must never be saved into a
+## .tres.
+var pool_hits:int
+var pool_misses:int
+
 ## Function uses Threads so connect single shot Callable to scene_changed before calling this function if scene is null.
 func preload_scene(use_thread:bool = true)->void:
 	if scene != null:
@@ -40,11 +47,13 @@ func _create_instance()->Node:
 	if !pool_list.is_empty():
 		var _node:Node = pool_list.pop_back()
 		active_list.append(_node)
+		pool_hits += 1
 		updated.emit()
 		return _node
 	
 	var _node:Node = scene.instantiate()
 	active_list.append(_node)
+	pool_misses += 1
 	
 	if _node.has_node("PoolNode"):
 		var _pool_node:PoolNode = _node.get_node("PoolNode")

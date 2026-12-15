@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=4 uid="uid://3betq3gbp57h"]
+[gd_scene load_steps=13 format=4 uid="uid://3betq3gbp57h"]
 
 [ext_resource type="PackedScene" uid="uid://cpjckxc4g3s0w" path="res://addons/top_down/scenes/levels/room_template.tscn" id="1_y7b64"]
 [ext_resource type="PackedScene" uid="uid://dcon4vj7ampja" path="res://addons/top_down/scenes/obstacles/door.tscn" id="2_udm57"]
@@ -7,6 +7,11 @@
 [ext_resource type="Resource" uid="uid://b6mldf5iax3rj" path="res://addons/top_down/resources/InstanceResources/pickups/item_pickup_instance_resource.tres" id="4_vo3ax"]
 [ext_resource type="Resource" uid="uid://btej3lqnjytbl" path="res://addons/top_down/resources/ItemCollectionResource/weapon_inventory.tres" id="5_inv"]
 
+[ext_resource type="Script" path="res://addons/top_down/scripts/level/RoomDecorator.gd" id="90_w6dec"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/prop_crate.tscn" id="90_w6crate"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/prop_barrel.tscn" id="90_w6barrel"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/prop_torch.tscn" id="90_w6torch"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/decal_crack.tscn" id="90_w6crack"]
 [sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_dg6si"]
 points = PackedVector2Array(0, 8, 16, 0, 0, -8, -16, 0)
 
@@ -222,3 +227,26 @@ position = Vector2(181, 131)
 
 [node name="Marker2D3" type="Marker2D" parent="StartingWeapon" index="2"]
 position = Vector2(203, 141)
+
+[node name="RoomDecorator" type="Node" parent="Decor" node_paths=PackedStringArray("avoid_nodes", "floor_layer", "blocking_layers", "decor_root", "floor_decor_layer")]
+script = ExtResource("90_w6dec")
+prop_scenes = [ExtResource("90_w6crate"), ExtResource("90_w6barrel"), ExtResource("90_w6torch"), ExtResource("90_w6crack")]
+theme_id = &"entry_hall"
+seed_value = 1207
+placement_mode = 1
+prop_count = 9
+prop_spacing = 26.0
+prop_scale_min = 0.9
+prop_scale_max = 1.15
+light_prop_index = 2
+light_budget = 2
+floor_atlas_source = 1
+floor_atlas_coords = [Vector2i(0, 3), Vector2i(1, 3)]
+floor_tile_count = 14
+floor_spacing = 20.0
+avoid_radius = 24.0
+avoid_nodes = [NodePath("../../PlayerSpawner"), NodePath("../../Behind/Stairs")]
+floor_layer = NodePath("../../Background/FloorLayer")
+blocking_layers = [NodePath("../../Background/ObstacleLayer"), NodePath("../../WallLayer_Ysorted")]
+decor_root = NodePath("..")
+floor_decor_layer = NodePath("../../Background/FloorDecorLayer")

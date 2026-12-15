@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3 uid="uid://dc8ulx4o43ue3"]
+[gd_scene load_steps=9 format=3 uid="uid://dc8ulx4o43ue3"]
 
 [ext_resource type="PackedScene" uid="uid://beifde6xst23w" path="res://addons/top_down/scenes/projectiles/projectile.tscn" id="1_omfnw"]
 [ext_resource type="Script" path="res://addons/top_down/scripts/damage/properties/DamageTypeResource.gd" id="2_6qsna"]
@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" uid="uid://5hsmyt4m3ail" path="res://addons/top_down/assets/images/projectile/bullet_1.png" id="3_8p5j6"]
 [ext_resource type="PackedScene" uid="uid://djobi3eqlcjvo" path="res://addons/top_down/scenes/vfx/trail_particle.tscn" id="3_f731g"]
 
+[ext_resource type="Resource" path="res://addons/top_down/resources/InstanceResources/vfx/hit_spark_instance.tres" id="90_w6spark"]
 [sub_resource type="Resource" id="Resource_0qe4y"]
 script = ExtResource("2_6qsna")
 value = 10.0
@@ -40,3 +41,8 @@ texture = ExtResource("3_8p5j6")
 [node name="PoolNode" parent="." index="9" node_paths=PackedStringArray("ready_nodes", "particle2d_list")]
 ready_nodes = [NodePath(".."), NodePath("../ProjectileSetup"), NodePath("../ProjectileLifetime"), NodePath("../HitLimit"), NodePath("../ProjectileRotation"), NodePath("../RotatedNode/TrailParticle"), NodePath("../ProjectileMover")]
 particle2d_list = [NodePath("../RotatedNode/TrailParticle")]
+
+[node name="ProjectileImpact" parent="."]
+impact_instance_resource = ExtResource("90_w6spark")
+budget_key = &"impact"
+max_concurrent = 12

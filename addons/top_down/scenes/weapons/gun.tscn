@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3 uid="uid://bxf4p5yoajpdu"]
+[gd_scene load_steps=13 format=3 uid="uid://bxf4p5yoajpdu"]
 
 [ext_resource type="PackedScene" uid="uid://do8p6aamuv46h" path="res://addons/top_down/scenes/weapons/weapon.tscn" id="1_1sltl"]
 [ext_resource type="Script" path="res://addons/top_down/scripts/damage/properties/DamageTypeResource.gd" id="2_yyucw"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://addons/top_down/scripts/damage/properties/DamageStatusResource.gd" id="4_ycuyb"]
 [ext_resource type="Resource" uid="uid://d1ui7w7atv8wt" path="res://addons/top_down/resources/InstanceResources/projectiles/gun_bullet_instance_resource.tres" id="5_2qq6f"]
 
+[ext_resource type="Script" path="res://addons/top_down/scripts/vfx/MuzzleFlash.gd" id="90_w6mflash"]
+[ext_resource type="Resource" path="res://addons/top_down/resources/InstanceResources/vfx/muzzle_flash_instance.tres" id="90_w6mres"]
 [sub_resource type="Resource" id="Resource_gu1qv"]
 script = ExtResource("3_ibreu")
 base_damage = Array[ExtResource("2_yyucw")]([])
@@ -85,3 +87,12 @@ animation_list = Array[StringName]([&"shoot"])
 [node name="ProjectileSpawner" parent="." index="4"]
 initial_distance = 8.0
 projectile_instance_resource = ExtResource("5_2qq6f")
+
+[node name="MuzzleFlash" type="Node" parent="." node_paths=PackedStringArray("weapon_trigger", "marker")]
+script = ExtResource("90_w6mflash")
+weapon_trigger = NodePath("../WeaponTrigger")
+marker = NodePath("../RotatedNode")
+flash_instance_resource = ExtResource("90_w6mres")
+budget_key = &"muzzle"
+max_concurrent = 6
+muzzle_distance = 10.0
