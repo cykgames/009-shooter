@@ -9,6 +9,13 @@ extends Node
 
 @export var tween_time:float = 0.5
 
+## Low-HP state colour (visual critique L-3): a plain font-colour swap, no
+## Tween - the no-Tween-per-hit property is untouched.
+const LOW_HP_RATIO := 0.35
+const MID_HP_RATIO := 0.6
+const LOW_HP_COLOR := Color(1.0, 0.32, 0.28)
+const MID_HP_COLOR := Color(1.0, 0.78, 0.38)
+
 ## Damage animation is integrated in _process() (only while a bar is actually
 ## moving) instead of creating two new Tweens on every hp_changed, so a long
 ## fight allocates nothing while the visible result - a cubic ease-out foreground
@@ -40,9 +47,11 @@ func _on_reset()->void:
 	set_process(false)
 	progress_shader.set_shader_parameter("progress_foreground", value_front)
 	progress_shader.set_shader_parameter("progress_middle", value_middle)
+	_apply_state_color()
 
 func _update()->void:
 	label.text = "%d/%d" % [health_resource.hp, health_resource.max_hp]
+	_apply_state_color()
 	# Restart the chase from wherever the bars are right now - same as killing and
 	# re-creating the tweens used to do, without allocating anything.
 	_target = health_resource.hp / health_resource.max_hp
@@ -50,6 +59,17 @@ func _update()->void:
 	_middle_from = value_middle
 	_elapsed = 0.0
 	set_process(true)
+
+func _apply_state_color()->void:
+	if label == null || health_resource == null || health_resource.max_hp <= 0.0:
+		return
+	var _ratio:float = health_resource.hp / health_resource.max_hp
+	if _ratio < LOW_HP_RATIO:
+		label.add_theme_color_override("font_color", LOW_HP_COLOR)
+	elif _ratio < MID_HP_RATIO:
+		label.add_theme_color_override("font_color", MID_HP_COLOR)
+	else:
+		label.remove_theme_color_override("font_color")
 
 func _process(delta:float)->void:
 	_elapsed += delta

@@ -27,14 +27,14 @@ var flashes_spawned:int
 var flashes_denied:int
 
 var _rng:RandomNumberGenerator
-var _budget:Node
+var _budget:VfxBudgetApi
 
 func _ready()->void:
 	_rng = RandomNumberGenerator.new()
 	_rng.seed = jitter_seed
-	_budget = get_node_or_null("/root/VfxBudget")
+	_budget = get_node_or_null("/root/VfxBudget") as VfxBudgetApi
 	if _budget != null:
-		_budget.call("set_limit", budget_key, max_concurrent)
+		_budget.set_limit(budget_key, max_concurrent)
 	if weapon_trigger != null && !weapon_trigger.shoot_event.is_connected(_on_shoot):
 		weapon_trigger.shoot_event.connect(_on_shoot)
 
@@ -48,7 +48,7 @@ func _on_shoot()->void:
 	if _direction == Vector2.ZERO:
 		_direction = Vector2.RIGHT
 	
-	if _budget != null && !bool(_budget.call("try_acquire", budget_key)):
+	if _budget != null && !_budget.try_acquire(budget_key):
 		flashes_denied += 1
 		return
 	
@@ -67,11 +67,11 @@ func _on_shoot()->void:
 		# Same contract as ProjectileImpact.spawn(): an effect that was never
 		# created must hand its slot straight back, or the cap shrinks per miss.
 		if _budget != null:
-			_budget.call("release", budget_key)
+			_budget.release(budget_key)
 		return
 	flashes_spawned += 1
 	if _budget != null:
-		_budget.call("attach", _node, budget_key)
+		_budget.attach(_node, budget_key)
 
 func _emit_position()->Vector2:
 	if marker != null:

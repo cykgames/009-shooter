@@ -30,6 +30,12 @@ extends Node
 ##   9. DOOR AFFORDANCE: a door shows its approach hint when the player stands
 ##      on it (room-to-room transition polish).
 ##
+## W6 fix round 2 (critique follow-up) adds: section 0 boot-time budget state
+## (F5/F6), 2b room_1 third-wing variety (MEDIUM-4), 3b pool cap/trim (F4),
+## 6b ambient tint / additive VFX / HUD low-HP state / dead art (L-1..L-4,
+## LOW-1), the time-sliced live decoration check (F2) and the door hint
+## animation + arena-lock checks in section 9 (LOW-1/LOW-3).
+##
 ## Run:
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --fixed-fps 60 --path . \
 ##       res://tools/w6_polish_test.tscn
@@ -37,6 +43,20 @@ extends Node
 
 const ROOM_START_PATH := "res://addons/top_down/scenes/levels/room_start.tscn"
 const ROOM_0_PATH := "res://addons/top_down/scenes/levels/room_0.tscn"
+const ROOM_1_PATH := "res://addons/top_down/scenes/levels/room_1.tscn"
+const BOOT_PRELOAD_PATH := "res://addons/top_down/resources/PreloadResource/boot_load_resource.tres"
+const TRANSITION_MANAGER_SCRIPT := "res://addons/top_down/scripts/game/TransitionManager.gd"
+const VFX_BUDGET_SCRIPT := "res://addons/top_down/scripts/vfx/VfxBudget.gd"
+const MUZZLE_SCRIPT := "res://addons/top_down/scripts/vfx/MuzzleFlash.gd"
+const IMPACT_SCRIPT := "res://addons/top_down/scripts/weapon_system/projectile/ProjectileImpact.gd"
+const DOOR_SCENE_PATH := "res://addons/top_down/scenes/obstacles/door.tscn"
+const MUZZLE_SCENE_PATH := "res://addons/top_down/scenes/vfx/muzzle_flash.tscn"
+const HIT_SPARK_SCENE_PATH := "res://addons/top_down/scenes/vfx/hit_spark.tscn"
+const DECAL_CRACK_SCENE_PATH := "res://addons/top_down/scenes/props/decal_crack.tscn"
+## Dead art shipped in the APK (W6 scene critique LOW-1): unreferenced texture.
+## Either delete it or reference it - this test fails while it exists AND is
+## referenced by nothing.
+const DEAD_ART_PATH := "res://addons/top_down/assets/images/props/decal_crack_1.png"
 const ACTION_RES_PATH := "res://addons/top_down/resources/global_resources/action_resource.tres"
 const PLAYER_REF_PATH := "res://addons/top_down/resources/ReferenceNodeResources/player_reference.tres"
 const WEAPON_DB_PATH := "res://addons/top_down/resources/ItemCollectionResource/weapon_database.tres"
@@ -176,6 +196,17 @@ func _iv(obj: Object, prop: String) -> int:
 	return int(v) if v != null else -1
 
 
+## Reads a res:// script file as text ("" when missing). Used by the source-scan
+## assertions (typed budget refs, transition pool-trim wiring, hint animation).
+func _read_script(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return ""
+	return f.get_as_text()
+
+
 func _find_animation_player(root: Node, anim: StringName) -> AnimationPlayer:
 	for c in root.get_children():
 		if c is AnimationPlayer and (c as AnimationPlayer).has_animation(anim):
@@ -271,6 +302,13 @@ func _decor_fingerprint(room_path: String) -> Dictionary:
 				continue
 			min_spawn = minf(min_spawn, (c as Node2D).position.distance_to(spawner.position))
 	var lights := _count_lights(decor) if decor != null else 0
+	# Placement mode + door targets are part of the fingerprint: the W6 scene
+	# critique found the variety machinery (SCATTER/RING/GRID modes, per-door
+	# scene targets) was authored but never exercised or asserted.
+	var placement_mode := -1
+	if decorator != null:
+		placement_mode = int(decorator.get("placement_mode"))
+	var doors := _door_targets(room)
 	var fp := {
 		"props": props,
 		"cells": cells,
@@ -281,10 +319,25 @@ func _decor_fingerprint(room_path: String) -> Dictionary:
 		"base_conflicts": base_conflicts,
 		"min_art_delta": min_art_delta,
 		"negative_z": negative_z,
+		"placement_mode": placement_mode,
+		"doors": doors,
 		"hash": str(props) + "#" + str(cells),
 	}
 	room.free()
 	return fp
+
+
+## tag -> scene_path of every door (SceneEntry) in a room's Behind layer.
+func _door_targets(room: Node) -> Dictionary:
+	var out := {}
+	var behind: Node = room.get_node_or_null("Behind")
+	if behind != null:
+		for c in behind.get_children():
+			var sp: Variant = c.get("scene_path")
+			var tg: Variant = c.get("tag")
+			if sp != null and tg != null:
+				out[str(tg)] = str(sp)
+	return out
 
 
 ## Reads a tile's 32x32 atlas region as an Image (null when the source cannot be
@@ -339,6 +392,21 @@ func _kind_set(fp: Dictionary) -> Array:
 	return arr
 
 
+## Pairwise prop-kind overlap between two fingerprints (shared / smaller set /
+## ratio). Used by the three-room variety gate.
+func _kind_overlap(fp_a: Dictionary, fp_b: Dictionary) -> Dictionary:
+	var _shared := 0
+	for k in _kind_set(fp_a):
+		if _kind_set(fp_b).has(k):
+			_shared += 1
+	var _smaller := mini(_kind_set(fp_a).size(), _kind_set(fp_b).size())
+	return {
+		"shared": _shared,
+		"smaller": _smaller,
+		"ratio": float(_shared) / float(maxi(1, _smaller)),
+	}
+
+
 # ---------------------------------------------------------------------------
 # main
 # ---------------------------------------------------------------------------
@@ -348,6 +416,33 @@ func _run() -> void:
 
 	# --- 1. parse gate -----------------------------------------------------
 	_script_parse_gate()
+
+	# --- 0. BOOT-TIME VFX BUDGET STATE (perf critique F5/F6) ----------------
+	# Runs before any bullet / gun exists: the authored impact cap must already
+	# be in effect at boot, not only after the first ProjectileImpact._ready().
+	var _budget0: Node = get_node_or_null("/root/VfxBudget")
+	_expect(_budget0 != null, "VfxBudget autoload present at boot")
+	if _budget0 != null:
+		var _impact_boot: int = int(_budget0.call("get_limit", &"impact"))
+		_expect(_impact_boot == 12,
+			"impact cap authored from boot, before any bullet exists (limit=%d, expect 12)" % _impact_boot)
+		var _gcl: Array = ProjectSettings.get_global_class_list()
+		var _vb_class := false
+		for _e in _gcl:
+			if str((_e as Dictionary).get("class")) == "VfxBudgetApi" \
+					and str((_e as Dictionary).get("path")).ends_with("VfxBudget.gd"):
+				_vb_class = true
+		# NOTE: the global class is named VfxBudgetApi, NOT VfxBudget: Godot 4
+		# rejects a class_name that hides an autoload singleton ("Class 'X' hides
+		# an autoload singleton" parse error), and the autoload must stay named
+		# VfxBudget (/root/VfxBudget). Typed dispatch is what this gate is for.
+		_expect(_vb_class, "VfxBudgetApi is a registered global class (class_name, typed dispatch)")
+		var _mf_src0 := _read_script(MUZZLE_SCRIPT)
+		_expect(_mf_src0.contains("_budget:VfxBudgetApi"),
+			"MuzzleFlash holds a typed VfxBudget reference (no dynamic .call dispatch)")
+		var _pi_src0 := _read_script(IMPACT_SCRIPT)
+		_expect(_pi_src0.contains("_budget:VfxBudgetApi"),
+			"ProjectileImpact holds a typed VfxBudget reference (no dynamic .call dispatch)")
 
 	# --- 2. room decoration richness / variety -----------------------------
 	var fp_start_a: Dictionary = _decor_fingerprint(ROOM_START_PATH)
@@ -413,6 +508,70 @@ func _run() -> void:
 	_expect(fp_room0_a["min_spawn"] >= 14.0,
 		"room_0 decor keeps spawn clear (%.0f px)" % fp_room0_a["min_spawn"])
 
+	# --- 2b. room_1: third arena wing (scene critique MEDIUM-4) -------------
+	# The variety machinery (placement modes, per-room prop sets, door targets)
+	# existed but only two rooms shipped. room_1 must be a real third room:
+	# decorated, deterministic, structurally distinct, and reachable.
+	var _room1_exists := FileAccess.file_exists(ROOM_1_PATH)
+	_expect(_room1_exists, "room_1.tscn exists (third arena wing)")
+	if _room1_exists:
+		var fp_room1_a: Dictionary = _decor_fingerprint(ROOM_1_PATH)
+		var fp_room1_b: Dictionary = _decor_fingerprint(ROOM_1_PATH)
+		_info("room_1     props=%d kinds=%d floor=%d lights=%d art_delta=%d noops=%d mode=%d" % [
+			fp_room1_a["props"].size(), fp_room1_a["kinds"], fp_room1_a["cells"].size(),
+			fp_room1_a["lights"], int(fp_room1_a["min_art_delta"]),
+			int(fp_room1_a["base_conflicts"]), int(fp_room1_a["placement_mode"])])
+		_expect(fp_room1_a["props"].size() >= MIN_PROPS,
+			"room_1 decorated (%d props >= %d)" % [fp_room1_a["props"].size(), MIN_PROPS])
+		_expect(fp_room1_a["kinds"] >= MIN_PROP_KINDS,
+			"room_1 prop variety (%d kinds >= %d)" % [fp_room1_a["kinds"], MIN_PROP_KINDS])
+		_expect(fp_room1_a["cells"].size() >= MIN_FLOOR_TILES,
+			"room_1 floor detail (%d tiles >= %d)" % [fp_room1_a["cells"].size(), MIN_FLOOR_TILES])
+		_expect(int(fp_room1_a["base_conflicts"]) == 0,
+			"room_1 floor detail never repeats the base tile (%d no-ops)" % int(fp_room1_a["base_conflicts"]))
+		_expect(int(fp_room1_a["min_art_delta"]) >= MIN_FLOOR_ART_DELTA,
+			"room_1 floor detail repaints %d px (>= %d)" % [int(fp_room1_a["min_art_delta"]), MIN_FLOOR_ART_DELTA])
+		_expect(int(fp_room1_a["negative_z"]) == 0,
+			"room_1 props are not hidden behind the floor (%d with z_index<0)" % int(fp_room1_a["negative_z"]))
+		_expect(int(fp_room1_a["lights"]) <= MAX_LIGHTS,
+			"room_1 lights in budget (%d)" % int(fp_room1_a["lights"]))
+		_expect(str(fp_room1_a["hash"]) == str(fp_room1_b["hash"]), "room_1 decoration deterministic")
+		_expect(str(fp_room1_a["hash"]) != str(fp_start_a["hash"])
+				and str(fp_room1_a["hash"]) != str(fp_room0_a["hash"]),
+			"room_1 fingerprint differs from both existing rooms")
+		_expect(fp_room1_a["min_spawn"] >= 14.0,
+			"room_1 decor keeps spawn clear (%.0f px)" % fp_room1_a["min_spawn"])
+		# Pairwise kind overlap across ALL THREE rooms, not just one pair.
+		var _pairs := [
+			["start", "room_0", fp_start_a, fp_room0_a],
+			["start", "room_1", fp_start_a, fp_room1_a],
+			["room_0", "room_1", fp_room0_a, fp_room1_a],
+		]
+		for _pair in _pairs:
+			var _ov := _kind_overlap(_pair[2], _pair[3])
+			_info("kind overlap %s/%s %d/%d = %.2f" % [
+				_pair[0], _pair[1], int(_ov["shared"]), int(_ov["smaller"]), float(_ov["ratio"])])
+			_expect(float(_ov["ratio"]) <= MAX_SHARED_KIND_RATIO,
+				"%s/%s do not share most prop kinds (%.2f <= %.2f)" % [
+					_pair[0], _pair[1], float(_ov["ratio"]), MAX_SHARED_KIND_RATIO])
+		# The placement-mode machinery must actually be exercised: room_1 uses
+		# SCATTER (0) while room_start uses RING (1) and room_0 GRID (2).
+		_expect(int(fp_room1_a["placement_mode"]) == 0,
+			"room_1 exercises SCATTER placement (mode=%d, 0=SCATTER)" % int(fp_room1_a["placement_mode"]))
+		# room_1 must be reachable: room_0's north door leads there and room_1's
+		# south door leads back (arena loop), so the third room is not a museum.
+		var _doors0: Dictionary = fp_room0_a["doors"]
+		var _doors1: Dictionary = fp_room1_a["doors"]
+		_expect(str(_doors0.get("north")) == ROOM_1_PATH,
+			"room_0 north door leads to room_1 (got %s)" % str(_doors0.get("north")))
+		_expect(str(_doors1.get("south")) == ROOM_0_PATH,
+			"room_1 south door leads back to room_0 (got %s)" % str(_doors1.get("south")))
+		# Boot preload must list the third room (it is shipped content).
+		var _preload: Resource = load(BOOT_PRELOAD_PATH)
+		var _packed: Array = [] if _preload == null else _preload.get("packed_scenes_list")
+		_expect(_packed.size() >= 3 and _packed.has(ROOM_1_PATH),
+			"boot preload lists %d rooms incl. room_1" % _packed.size())
+
 	# --- live room for the gameplay-adjacent sections -----------------------
 	var action_res: ActionResource = load(ACTION_RES_PATH)
 	action_res.load_resource()
@@ -420,7 +579,35 @@ func _run() -> void:
 
 	var room: Node = load(ROOM_0_PATH).instantiate()
 	add_child(room)
-	await _frames(10)
+	# W6 fix round 2 (perf critique F2): the decoration must not land in a
+	# single deferred frame (the shipped build() cost 11-14 ms at once). Sample
+	# Decor growth per frame: props must appear across several frames and still
+	# be complete well before the gameplay sections need the room.
+	var _decor_live: Node = room.get_node_or_null("Decor")
+	var _prev_props := 0
+	var _growth_frames := 0
+	var _max_per_frame := 0
+	for _i in range(14):
+		await _frames(1)
+		var _n := 0
+		if _decor_live != null:
+			for _c in _decor_live.get_children():
+				if _c.name != "RoomDecorator":
+					_n += 1
+		var _delta := maxi(0, _n - _prev_props)
+		_prev_props = _n
+		if _delta > 0:
+			_growth_frames += 1
+			_max_per_frame = maxi(_max_per_frame, _delta)
+	var _live_props := _prev_props
+	_info("live decoration: %d props over %d growth frames (max %d/frame)" % [
+		_live_props, _growth_frames, _max_per_frame])
+	_expect(_growth_frames >= 2,
+		"room decoration is spread across frames (%d growth frames >= 2)" % _growth_frames)
+	_expect(_max_per_frame < _live_props,
+		"no single frame places the whole room (max %d of %d props)" % [_max_per_frame, _live_props])
+	_expect(_live_props >= MIN_PROPS,
+		"live room fully decorated within 14 frames (%d props >= %d)" % [_live_props, MIN_PROPS])
 
 	var player_ref: ReferenceNodeResource = load(PLAYER_REF_PATH)
 	var player: Node2D = player_ref.node
@@ -464,6 +651,49 @@ func _run() -> void:
 	_info("bullet pool: cold_misses=%d reuse=%d warm_misses=%d" % [misses_cold, hits_warm, misses_warm2])
 	_expect(hits_warm >= 8, "warm pool reused for 8 bullets (reuse=%d)" % hits_warm)
 	_expect(misses_warm2 == 0, "warm pool caused no new instantiation (misses=%d)" % misses_warm2)
+
+	# --- 3b. pool cap + trim (perf critique F4) ------------------------------
+	# Pools used to be retained for the whole process lifetime with no cap and
+	# no trim path. A cap bounds retention; trim_pools() gives room transitions
+	# a way to hand the memory back.
+	_expect(bullet_ir.has_method("trim_pools"), "InstanceResource exposes trim_pools()")
+	_expect(_iv(bullet_ir, "max_pool_size") > 0,
+		"InstanceResource exposes a pool cap (max_pool_size=%d)" % _iv(bullet_ir, "max_pool_size"))
+	if bullet_ir.has_method("trim_pools") and _iv(bullet_ir, "max_pool_size") > 0:
+		bullet_ir.call("trim_pools")
+		await _frames(2)
+		var _pool0: Array = bullet_ir.get("pool_list")
+		_expect(_pool0.size() == 0, "trim_pools empties the pool (%d left)" % _pool0.size())
+		# Cap behaviour: with cap=2, returning 5 nodes keeps 2 and frees the rest.
+		var _saved_cap: int = int(bullet_ir.get("max_pool_size"))
+		bullet_ir.set("max_pool_size", 2)
+		var _capped: Array[Node] = []
+		for i in range(5):
+			_capped.append(bullet_ir.instance())
+		await _frames(2)
+		for n in _capped:
+			if is_instance_valid(n) and n.get_node_or_null("PoolNode") != null:
+				n.get_node("PoolNode").pool_return()
+		await _frames(4)
+		var _pool1: Array = bullet_ir.get("pool_list")
+		_expect(_pool1.size() == 2, "pool respects max_pool_size (%d == 2)" % _pool1.size())
+		var _pooled: Array = _pool1.duplicate()
+		bullet_ir.call("trim_pools")
+		await _frames(2)
+		var _all_freed := true
+		for n in _pooled:
+			if is_instance_valid(n):
+				_all_freed = false
+		_expect(_all_freed, "trim_pools frees the pooled nodes")
+		bullet_ir.set("max_pool_size", _saved_cap)
+		# Transition wiring: leaving a room must trim the shared pools, so a
+		# long session cannot accumulate pooled nodes across every room.
+		var _pr: Resource = load(BOOT_PRELOAD_PATH)
+		_expect(_pr != null and _pr.has_method("trim_all_pools"),
+			"PreloadResource exposes trim_all_pools()")
+		var _tm_src := _read_script(TRANSITION_MANAGER_SCRIPT)
+		_expect(_tm_src.contains("trim_all_pools"),
+			"room transitions trim instance pools (TransitionManager wiring)")
 
 	# --- 4. VFX budget cap --------------------------------------------------
 	_budget = get_node_or_null("/root/VfxBudget")
@@ -644,6 +874,66 @@ func _run() -> void:
 		await _frames(60)
 		_expect(not hud_panel.is_processing(), "HealthPanel stops processing once settled")
 
+	# --- 6b. ambient depth / additive VFX / HUD state / dead art ------------
+	# L-1 (visual critique): the world canvas needs an ambient tint so the
+	# torch / door lights read as light sources instead of flat overlays.
+	var _ambient: CanvasModulate = room.get_node_or_null("AmbientModulate")
+	_expect(_ambient != null, "room has an ambient CanvasModulate (depth cue)")
+	if _ambient != null:
+		_expect(_ambient.color.r < 0.95,
+			"ambient modulate darkens the world (r=%.2f < 0.95)" % _ambient.color.r)
+	# L-2 (visual critique): muzzle flash and hit spark are light, not paint -
+	# they must render additive instead of alpha-blending grey over the floor.
+	for _vfx_path in [MUZZLE_SCENE_PATH, HIT_SPARK_SCENE_PATH]:
+		var _vfx_inst: Node = (load(_vfx_path) as PackedScene).instantiate()
+		var _vfx_spr: Sprite2D = _vfx_inst.get_node_or_null("Sprite2D")
+		# 1 == BLEND_MODE_ADD (Godot 4.7 exposes no CanvasItem.BLEND_MODE_* member;
+		# the .tscn stores the same literal).
+		var _additive: bool = _vfx_spr != null and _vfx_spr.material != null \
+			and (_vfx_spr.material as CanvasItemMaterial).blend_mode == 1
+		_expect(_additive, "%s renders additive" % _vfx_path.get_file())
+		_vfx_inst.free()
+	# L-4 (visual critique): the door hint must draw above actors, not behind
+	# them (it lives under Behind, so relative z put it behind the Front layer).
+	var _door_inst: Node = (load(DOOR_SCENE_PATH) as PackedScene).instantiate()
+	var _hint_spr: Sprite2D = _door_inst.get_node_or_null("Hint")
+	_expect(_hint_spr != null and not _hint_spr.z_as_relative and _hint_spr.z_index > 0,
+		"door hint draws above actors (z_index=%d z_as_relative=%s)" % [
+			_hint_spr.z_index if _hint_spr != null else -1,
+			str(_hint_spr.z_as_relative) if _hint_spr != null else "?"])
+	_door_inst.free()
+	# L-3 (visual critique): the health label carries a low-HP state colour.
+	# A colour swap is not a tween - the no-Tween-per-hit property is untouched.
+	if hud_panel != null:
+		var _hp_label: Label = hud_panel.get("label")
+		_expect(_hp_label != null, "HealthPanel exposes its label")
+		if _hp_label != null:
+			health.add_hp(health.max_hp)
+			await _frames(2)
+			_expect(not _hp_label.has_theme_color_override("font_color"),
+				"full-HP label carries no state override")
+			health.add_hp(-(health.max_hp * 0.9))
+			await _frames(2)
+			_expect(_hp_label.has_theme_color_override("font_color"),
+				"low HP tints the health label")
+			var _lc: Color = _hp_label.get_theme_color("font_color")
+			_info("low-HP label colour %s" % str(_lc))
+			_expect(_lc.r > 0.8 and _lc.g < 0.6,
+				"low-HP label reads as danger (r=%.2f g=%.2f)" % [_lc.r, _lc.g])
+			health.add_hp(health.max_hp)
+			await _frames(2)
+			_expect(not _hp_label.has_theme_color_override("font_color"),
+				"full-HP label override cleared again")
+	# LOW-1 (scene critique): dead art must not ship in the APK. decal_crack_1
+	# was unreferenced; either delete it or reference it from a scene.
+	var _dead_exists := FileAccess.file_exists(DEAD_ART_PATH)
+	if _dead_exists:
+		var _crack_src := _read_script(DECAL_CRACK_SCENE_PATH)
+		_expect(_crack_src.contains("decal_crack_1"),
+			"decal_crack_1.png is referenced (dead art must not ship)")
+	else:
+		_expect(true, "decal_crack_1.png removed (dead art no longer ships)")
+
 	# --- 7. per-frame allocation while idle ---------------------------------
 	await _frames(30)
 	var muzzle_idle_before: int = int(_budget.call("spawned_count", &"muzzle")) if _budget != null else 0
@@ -691,6 +981,7 @@ func _run() -> void:
 	_collect_by_script(room, "DoorAffordance.gd", affordances)
 	_expect(affordances.size() > 0, "doors carry a DoorAffordance component (%d)" % affordances.size())
 	var hinted := false
+	var hinted_aff: Node = null
 	for aff in affordances:
 		var area: Node = aff.get("area")
 		if area == null or not (area is Node2D):
@@ -700,10 +991,49 @@ func _run() -> void:
 			await _frames(3)
 			if bool(aff.get("hint_visible")):
 				hinted = true
+				hinted_aff = aff
 				break
 		if hinted:
 			break
 	_expect(hinted, "standing on a door shows its approach hint")
+
+	# LOW-1 (scene critique): the hint strip must actually animate - the shipped
+	# door_hint_strip2.png frame 1 was authored but never displayed.
+	if hinted and hinted_aff != null:
+		var _hint_node: Node = hinted_aff.get("hint")
+		var _hint_frames := {}
+		if _hint_node != null:
+			for k in range(50):
+				await _frames(1)
+				_hint_frames[int(_hint_node.get("frame"))] = true
+		_info("door hint frames seen: %s" % str(_hint_frames.keys()))
+		_expect(_hint_frames.size() >= 2,
+			"door hint strip animates (%d distinct frames >= 2)" % _hint_frames.size())
+
+	# LOW-3 (scene critique): the door affordance must respect the arena lock -
+	# while the fight bool is true the exits are blocked, so the hint must not
+	# promise an exit that does not exist.
+	var _wired: Array[Node] = []
+	for aff in affordances:
+		if aff.get("fight_bool_resource") != null:
+			_wired.append(aff)
+	_expect(_wired.size() > 0,
+		"arena doors wire the affordance to the fight bool (%d wired)" % _wired.size())
+	if _wired.size() > 0:
+		var _waff: Node = _wired[0]
+		var _warea: Node = _waff.get("area")
+		var _wfight: Resource = _waff.get("fight_bool_resource")
+		if _warea != null and _wfight != null:
+			player.global_position = (_warea as Node2D).global_position
+			await _frames(4)
+			_wfight.set_value(true)
+			await _frames(8)
+			_expect(not bool(_waff.get("hint_visible")),
+				"arena lock suppresses the door hint while the player stands on it")
+			_wfight.set_value(false)
+			await _frames(8)
+			_expect(bool(_waff.get("hint_visible")),
+				"door hint returns when the arena unlocks")
 
 	_finish()
 

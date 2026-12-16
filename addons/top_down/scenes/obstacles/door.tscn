@@ -29,6 +29,8 @@ position = Vector2(0, -20)
 modulate = Color(1, 1, 1, 0)
 texture = ExtResource("90_w6hint")
 hframes = 2
+z_index = 10
+z_as_relative = false
 
 [node name="Glow" type="PointLight2D" parent="."]
 position = Vector2(0, -8)

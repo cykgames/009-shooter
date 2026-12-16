@@ -27,6 +27,12 @@ var pool_list:Array[Node]
 var pool_hits:int
 var pool_misses:int
 
+## Maximum nodes kept in the pool (perf critique F4: pools used to be retained
+## for the whole process lifetime with no cap and no trim path). Returns beyond
+## the cap are freed instead of pooled; room transitions call trim_pools() via
+## PreloadResource.trim_all_pools(). 0 disables the cap.
+@export var max_pool_size:int = 16
+
 ## Function uses Threads so connect single shot Callable to scene_changed before calling this function if scene is null.
 func preload_scene(use_thread:bool = true)->void:
 	if scene != null:
@@ -93,5 +99,23 @@ func _return_to_pool(node:Node)->void:
 func _handle_return(node:Node)->void:
 	assert(node.get_parent() == parent_reference_resource.node)
 	
-	node.tree_exiting.connect(pool_list.append.call_deferred.bind(node), CONNECT_ONE_SHOT)
+	node.tree_exiting.connect(_on_returned.bind(node), CONNECT_ONE_SHOT)
 	parent_reference_resource.node.remove_child(node)
+
+## Cap-aware pool append (perf critique F4). Runs synchronously inside
+## tree_exiting so several returns in the same frame each see the pool size at
+## that moment: beyond max_pool_size the node is freed instead of pooled.
+func _on_returned(node:Node)->void:
+	if max_pool_size > 0 && pool_list.size() >= max_pool_size:
+		node.queue_free()
+		return
+	pool_list.append(node)
+
+## Free every pooled node. Room transitions call this via
+## PreloadResource.trim_all_pools() so pooled nodes cannot accumulate for the
+## whole process lifetime (perf critique F4).
+func trim_pools()->void:
+	for _node:Node in pool_list:
+		if is_instance_valid(_node):
+			_node.queue_free()
+	pool_list.clear()

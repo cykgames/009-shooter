@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=4 uid="uid://dksjs6yft863n"]
+[gd_scene load_steps=23 format=4 uid="uid://dksjs6yft863n"]
 
 [ext_resource type="PackedScene" uid="uid://cpjckxc4g3s0w" path="res://addons/top_down/scenes/levels/room_template.tscn" id="1_rhar3"]
 [ext_resource type="PackedScene" uid="uid://dcon4vj7ampja" path="res://addons/top_down/scenes/obstacles/door.tscn" id="2_ajxwp"]
@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/decal_stain.tscn" id="90_w6stain"]
 [ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/decal_crack.tscn" id="90_w6crack"]
 [ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/prop_torch.tscn" id="90_w6torch"]
+[ext_resource type="Resource" uid="uid://c7ckp7i2820tg" path="res://addons/top_down/resources/arena_resources/fight_mode_resource.tres" id="90_w6fight"]
 [sub_resource type="Resource" id="Resource_avoxj"]
 script = ExtResource("5_7frwm")
 is_boss = false
@@ -169,7 +170,10 @@ polygon = PackedVector2Array(-16, 0, 0, 8, 16, 0, 0, -8)
 position = Vector2(278, 38)
 tag = "north"
 connect_tag = "south"
-scene_path = "res://addons/top_down/scenes/levels/room_0.tscn"
+scene_path = "res://addons/top_down/scenes/levels/room_1.tscn"
+
+[node name="DoorAffordance" parent="Behind/Stairs"]
+fight_bool_resource = ExtResource("90_w6fight")
 
 [node name="Stairs2" parent="Behind" index="1" instance=ExtResource("2_ajxwp")]
 position = Vector2(254, 271)
@@ -177,17 +181,26 @@ tag = "west"
 connect_tag = "east"
 scene_path = "res://addons/top_down/scenes/levels/room_0.tscn"
 
+[node name="DoorAffordance" parent="Behind/Stairs2"]
+fight_bool_resource = ExtResource("90_w6fight")
+
 [node name="Stairs3" parent="Behind" index="2" instance=ExtResource("2_ajxwp")]
 position = Vector2(649, 53)
 tag = "east"
 connect_tag = "west"
 scene_path = "res://addons/top_down/scenes/levels/room_0.tscn"
 
+[node name="DoorAffordance" parent="Behind/Stairs3"]
+fight_bool_resource = ExtResource("90_w6fight")
+
 [node name="Stairs4" parent="Behind" index="3" instance=ExtResource("2_ajxwp")]
 position = Vector2(650, 286)
 tag = "south"
 connect_tag = "north"
 scene_path = "res://addons/top_down/scenes/levels/room_0.tscn"
+
+[node name="DoorAffordance" parent="Behind/Stairs4"]
+fight_bool_resource = ExtResource("90_w6fight")
 
 [node name="WallLayer_Ysorted" parent="." index="2"]
 tile_map_data = PackedByteArray("AAAZAPH/AAABAAEAAAAaAPH/AAABAAEAAAAbAPH/AAABAAEAAAAcAPH/AAABAAEAAAAdAPH/AAABAAEAAAAeAPH/AAABAAEAAAAfAPH/AAABAAEAAAAgAPH/AAABAAEAAAAhAPH/AAABAAEAAAAiAPH/AAABAAEAAAAWAO7/AAABAAEAAAAXAO7/AAABAAEAAAANAPH/AAABAAEAAAAOAPH/AAABAAEAAAAPAPH/AAABAAEAAAAQAPH/AAABAAEAAAARAPH/AAABAAEAAAASAPH/AAABAAEAAAATAPH/AAABAAEAAAAUAPH/AAABAAEAAAAKAPj/AAABAAEAAAALAPj/AAABAAEAAAAkAPz/AAABAAEAAAAlAPz/AAABAAEAAAAJAPn/AAAAAAEAAAAJAPr/AAAAAAEAAAAMAPL/AAAAAAEAAAAMAPP/AAAAAAEAAAAMAPT/AAAAAAEAAAAMAPX/AAAAAAEAAAAMAPb/AAAAAAEAAAAMAPf/AAAAAAEAAAAVAO//AAAAAAEAAAAVAPD/AAAAAAEAAAAMAPz/AAAAAAEAAAAMAP3/AAAAAAEAAAAMAP7/AAAAAAEAAAAMAP//AAAAAAEAAAAMAAAAAAAAAAEAAAAMAAEAAAAAAAEAAAAMAAIAAAAAAAEAAAAMAAMAAAAAAAEAAAAMAAQAAAAAAAEAAAAMAAUAAAAAAAEAAAAMAAYAAAAAAAEAAAAWAAgAAAAAAAEAAAAWAAkAAAAAAAEAAAAjAAAAAAAAAAIAAAAjAAEAAAAAAAIAAAAjAAIAAAAAAAIAAAAjAAMAAAAAAAIAAAAjAAQAAAAAAAIAAAAjAAUAAAAAAAIAAAAjAAYAAAAAAAIAAAAmAP3/AAAAAAIAAAAmAP7/AAAAAAIAAAAjAPL/AAAAAAIAAAAjAPP/AAAAAAIAAAAjAPT/AAAAAAIAAAAjAPX/AAAAAAIAAAAjAPb/AAAAAAIAAAAjAPf/AAAAAAIAAAAjAPj/AAAAAAIAAAAjAPn/AAAAAAIAAAAjAPr/AAAAAAIAAAAjAPv/AAAAAAIAAAAYAO//AAAAAAIAAAAYAPD/AAAAAAIAAAAiAAcAAAABAAIAAAAhAAcAAAABAAIAAAAgAAcAAAABAAIAAAAfAAcAAAABAAIAAAAeAAcAAAABAAIAAAAdAAcAAAABAAIAAAAcAAcAAAABAAIAAAAbAAcAAAABAAIAAAAaAAcAAAABAAIAAAAVAAcAAAABAAIAAAAUAAcAAAABAAIAAAATAAcAAAABAAIAAAASAAcAAAABAAIAAAARAAcAAAABAAIAAAAQAAcAAAABAAIAAAAPAAcAAAABAAIAAAAOAAcAAAABAAIAAAANAAcAAAABAAIAAAAlAP//AAABAAIAAAAkAP//AAABAAIAAAALAPv/AAABAAIAAAAKAPv/AAABAAIAAAAjAAcAAAABAAAAAAAmAP//AAABAAAAAAAjAP//AAADAAIAAAAMAPv/AAACAAEAAAAVAPH/AAACAAIAAAAMAPj/AAACAAIAAAAJAPv/AAADAAAAAAAMAAcAAAADAAAAAAAmAPz/AAACAAAAAAAjAPH/AAACAAAAAAAYAO7/AAACAAAAAAAVAO7/AAAAAAAAAAAMAPH/AAAAAAAAAAAJAPj/AAAAAAAAAAAWAAcAAAACAAEAAAAjAPz/AAADAAEAAAAYAPH/AAADAAEAAAAXAAoAAAABAAIAAAAYAAoAAAABAAIAAAAZAAoAAAABAAAAAAAWAAoAAAADAAAAAAAZAAkAAAAAAAIAAAAZAAgAAAAAAAIAAAAZAAcAAAADAAIAAAA=")

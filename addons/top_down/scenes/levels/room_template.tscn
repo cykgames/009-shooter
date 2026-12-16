@@ -150,6 +150,9 @@ stopped_node = NodePath("..")
 script = ExtResource("18_2cand")
 color = Color(0.0196078, 0.0352941, 0.0784314, 1)
 
+[node name="AmbientModulate" type="CanvasModulate" parent="."]
+color = Color(0.78, 0.76, 0.88, 1)
+
 [node name="GameOverDetect" type="Node" parent="."]
 script = ExtResource("21_sfjnq")
 player_reference = ExtResource("12_wnxyp")

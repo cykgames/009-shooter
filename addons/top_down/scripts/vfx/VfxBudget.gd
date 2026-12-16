@@ -1,3 +1,4 @@
+class_name VfxBudgetApi
 extends Node
 ## Global budget keeper for ephemeral effects (muzzle flashes, impact sparks,
 ## spawn dust, ...).
@@ -12,6 +13,13 @@ extends Node
 ## Limit used for keys that never called set_limit().
 @export var default_limit:int = 16
 
+## Limits that must be in effect from boot, before the first spawner exists
+## (perf critique F6: the impact cap used to appear only when the first
+## ProjectileImpact._ready() ran, so the very first bullets were ungated).
+## Keep in sync with the authored component values (ProjectileImpact.max_concurrent).
+## reset_key() clears counters only - these limits survive room resets.
+@export var seeded_limits:Dictionary = {&"impact": 12}
+
 ## How many deferred checks an effect gets before the budget assumes it never
 ## reached the scene tree and reclaims its slot (see attach()).
 @export var attach_grace_frames:int = 30
@@ -23,6 +31,10 @@ var _denied:Dictionary = {}
 
 # Deliberately no _process(): this autoload is pure bookkeeping, every number is
 # updated by the callers and read by tools/tests.
+
+func _ready()->void:
+	for _key in seeded_limits:
+		set_limit(_key, int(seeded_limits[_key]))
 
 func set_limit(key:StringName, limit:int)->void:
 	_limits[key] = maxi(1, limit)

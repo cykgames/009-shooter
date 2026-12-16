@@ -20,6 +20,9 @@ func change_scene(path:String)->void:
 	RenderingServer.frame_post_draw.connect(_post_draw.bind(path), CONNECT_ONE_SHOT)
 
 func _post_draw(path:String)->void:
+	# W6 fix round 2 (perf F4): hand pooled nodes back when leaving a room so a
+	# long session cannot accumulate pooled nodes across every room.
+	_trim_instance_pools()
 	var _game_resolution:Vector2i = get_viewport().content_scale_size
 	var _viewport_size:Vector2i = get_viewport().size
 	var _multiply:float = _game_resolution.y / float(_viewport_size.y)
@@ -62,3 +65,8 @@ func transition_progress(t:float)->void:
 func transition_finished()->void:
 	visible = false
 	bool_resource.set_value(false)
+
+func _trim_instance_pools()->void:
+	var _preload:Resource = load("res://addons/top_down/resources/PreloadResource/boot_load_resource.tres")
+	if _preload != null and _preload.has_method("trim_all_pools"):
+		_preload.trim_all_pools()

@@ -61,21 +61,85 @@ var floor_tiles_placed:int
 var lights_placed:int
 var build_passes:int
 
+## Props placed per frame by the time-sliced builder (perf critique F2: the
+## synchronous build cost 11-14 ms in ONE deferred call on every room entry -
+## 65-85% of a 60 fps frame). The floor phase stays synchronous (it is a few
+## tilemap writes); the prop phase is spread over ceil(prop_count / 3) frames.
+const PROPS_PER_FRAME := 3
+
+var _build_rng:RandomNumberGenerator
+var _build_cells:Array[Vector2i] = []
+var _build_cursor:int
+var _build_placed_positions:Array[Vector2] = []
+var _building:bool
+
 func _ready()->void:
 	# Deferred: _ready() runs while the room is still setting up its children, and
 	# add_child() on the decor root is rejected in that phase. One frame later the
 	# props appear, which is invisible because the room fade-in covers it.
-	build.call_deferred()
+	# The prop phase is additionally spread over several frames so a room entry
+	# never spends 11-14 ms in a single call (perf critique F2).
+	build_time_sliced.call_deferred()
 
-## Places everything once. Repeat calls are no-ops.
+## Places everything once, synchronously. Repeat calls are no-ops. Kept for
+## tooling/tests that fingerprint a room off-tree (build() is safe off-tree).
 func build()->void:
 	if build_passes > 0:
 		return
 	build_passes = 1
+	_begin_build()
+	while _build_cursor < _build_cells.size() && props_placed < prop_count:
+		_place_prop_step()
+
+## Time-sliced build: floor + candidate list now, then PROPS_PER_FRAME prop
+## steps per frame. Identical rng consumption order to build(), so the
+## decoration is byte-identical on every path.
+func build_time_sliced()->void:
+	if build_passes > 0:
+		return
+	build_passes = 1
+	_begin_build()
+	if _build_cursor < _build_cells.size() && props_placed < prop_count:
+		_building = true
+		_pump_build()
+
+func _begin_build()->void:
 	var _rng:RandomNumberGenerator = RandomNumberGenerator.new()
 	_rng.seed = hash(String(theme_id) + ":" + str(seed_value) + ":" + str(int(placement_mode)))
+	_build_rng = _rng
 	_decorate_floor(_rng)
-	_place_props(_rng)
+	_build_cells.clear()
+	_build_cursor = 0
+	_build_placed_positions.clear()
+	if decor_root == null || prop_scenes.is_empty() || prop_count <= 0:
+		return
+	_build_cells = _ordered_candidates(_rng)
+
+func _pump_build()->void:
+	if not is_inside_tree():
+		# Room freed mid-build (fast transition): stop, the nodes go with it.
+		_building = false
+		return
+	_place_prop_chunk(PROPS_PER_FRAME)
+	if _build_cursor < _build_cells.size() && props_placed < prop_count:
+		# NOT call_deferred(): a deferred call made from inside a deferred
+		# callback runs in the SAME frame's queue flush, which collapsed the
+		# whole build back into one frame. Wait for the next process frame.
+		# (If this node is freed while suspended, the signal connection is
+		# invalidated and the coroutine is simply abandoned.)
+		await get_tree().process_frame
+		if is_inside_tree():
+			_pump_build()
+		else:
+			_building = false
+	else:
+		_building = false
+
+func _place_prop_chunk(budget:int)->void:
+	var _steps:int = 0
+	while _build_cursor < _build_cells.size() && props_placed < prop_count && _steps < budget:
+		_place_prop_step()
+		_steps += 1
 
 # ---------------------------------------------------------------------------
 # cell selection
@@ -187,34 +251,32 @@ func _too_close(placed:Array[Vector2], position:Vector2, spacing:float)->bool:
 # placement
 # ---------------------------------------------------------------------------
 
-func _place_props(rng:RandomNumberGenerator)->void:
-	if decor_root == null || prop_scenes.is_empty() || prop_count <= 0:
+## One candidate cell of the prop phase: jitter + spacing + scene pick +
+## instantiate. The rng call order matches the old single-loop _place_props
+## exactly, so build() and build_time_sliced() place identical rooms.
+func _place_prop_step()->void:
+	var _cell:Vector2i = _build_cells[_build_cursor]
+	_build_cursor += 1
+	var _position:Vector2 = _cell_position(_cell)
+	# Spacing is validated against the position the prop actually lands on.
+	# The old check used the un-jittered cell centre, so the delivered gap
+	# could come out up to |2 * PROP_JITTER| tighter than prop_spacing.
+	var _final:Vector2 = _position + Vector2(
+		_build_rng.randf_range(-PROP_JITTER.x, PROP_JITTER.x),
+		_build_rng.randf_range(-PROP_JITTER.y, PROP_JITTER.y))
+	if _too_close(_build_placed_positions, _final, prop_spacing):
 		return
-	var _cells:Array[Vector2i] = _ordered_candidates(rng)
-	var _placed_positions:Array[Vector2] = []
-	for _cell:Vector2i in _cells:
-		if props_placed >= prop_count:
-			break
-		var _position:Vector2 = _cell_position(_cell)
-		# Spacing is validated against the position the prop actually lands on.
-		# The old check used the un-jittered cell centre, so the delivered gap
-		# could come out up to |2 * PROP_JITTER| tighter than prop_spacing.
-		var _final:Vector2 = _position + Vector2(
-			rng.randf_range(-PROP_JITTER.x, PROP_JITTER.x),
-			rng.randf_range(-PROP_JITTER.y, PROP_JITTER.y))
-		if _too_close(_placed_positions, _final, prop_spacing):
-			continue
-		var _scene:PackedScene = _pick_prop_scene(rng)
-		if _scene == null:
-			continue
-		var _prop:Node2D = _scene.instantiate()
-		var _scale:float = rng.randf_range(prop_scale_min, prop_scale_max)
-		var _flip:float = 1.0 if rng.randf() < 0.5 else -1.0
-		_prop.position = _final
-		_prop.scale = Vector2(_scale * _flip, _scale)
-		decor_root.add_child(_prop)
-		_placed_positions.append(_final)
-		props_placed += 1
+	var _scene:PackedScene = _pick_prop_scene(_build_rng)
+	if _scene == null:
+		return
+	var _prop:Node2D = _scene.instantiate()
+	var _scale:float = _build_rng.randf_range(prop_scale_min, prop_scale_max)
+	var _flip:float = 1.0 if _build_rng.randf() < 0.5 else -1.0
+	_prop.position = _final
+	_prop.scale = Vector2(_scale * _flip, _scale)
+	decor_root.add_child(_prop)
+	_build_placed_positions.append(_final)
+	props_placed += 1
 
 func _pick_prop_scene(rng:RandomNumberGenerator)->PackedScene:
 	var _index:int = rng.randi_range(0, prop_scenes.size() - 1)

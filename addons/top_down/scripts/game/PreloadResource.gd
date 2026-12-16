@@ -47,6 +47,14 @@ func _check_done()->void:
 		#return
 	preload_finished.emit()
 
+## Trim every registered instance pool (perf critique F4). TransitionManager
+## calls this on room change so pooled nodes cannot accumulate for the whole
+## process lifetime.
+func trim_all_pools()->void:
+	for _instance_resource:InstanceResource in instance_resource_list:
+		if _instance_resource != null:
+			_instance_resource.trim_pools()
+
 
 func start(parent_node:Node)->void:
 	
