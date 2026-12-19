@@ -393,3 +393,11 @@ arena filled only ~half the screen with large black margins.
 - A57 still has the pre-touch-fix AND pre-zoom install; update when next
   online (`install -r --no-incremental`).
 - Commit: local (push pending owner consent).
+
+## Audio verification pass (2026-12-19, games_audio)
+
+No synthesized audio found — documentation-only change (commit `d9dd166`, not pushed):
+- **Verified**: findstr across repo shows zero AudioStreamGenerator / fill_buffer / _mix / generate_audio hits; all 21 audio files are real top_down addon assets (3 OGG BGM + 18 WAV SFX, author nezvers, commercial use OK per README). Evidence: games_audio logs/W3_009_no_synth_evidence.log.
+- **Credits**: CREDITS.md completed with per-asset license section.
+- **Tests**: tools/audio_assets_test 4/4 PASS.
+- **APK**: 36.08 -> 36.08 MB (+0.00 MB, docs-only). Note: export must use --export-debug (release keystore absent).
