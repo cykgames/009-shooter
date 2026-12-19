@@ -94,3 +94,33 @@ python tools/gen_w6_assets.py
 ```
 
 No audio, font, or model files were added in this pass.
+
+## Audio assets (top_down template, author nezvers)
+
+009-shooter ships **real** audio — it never had GDScript-synthesised sound, so
+the 2026-12-19 audio pass **retained** these files rather than replacing them.
+All audio lives under the top_down template and was made by the template author
+(nezvers); per the upstream README these assets are "free to modify and use in
+commercial products" and may not be sold as your own creation. The template
+itself is MIT (see [LICENSE](LICENSE)). No audio was downloaded for this pass —
+the files below were already present and are kept as-is.
+
+### BGM (3 tracks, mode-differentiated)
+
+| File | Role | Author | Licence / trail |
+|------|------|--------|-----------------|
+| `addons/top_down/assets/music/Lost Hope.ogg` | title screen | nezvers (top_down template) | free for commercial use per upstream README; template MIT |
+| `addons/top_down/assets/music/Deeper Into the Dungeon.ogg` | gameplay | nezvers (top_down template) | free for commercial use per upstream README; template MIT |
+| `addons/top_down/assets/music/Inevitable Demise.ogg` | game over | nezvers (top_down template) | free for commercial use per upstream README; template MIT |
+
+The `Music` autoload (`addons/top_down/scenes/autoloads/music.tscn`) maps these
+three tracks to the `title` / `game` / `game_over` states, so the music changes
+with game mode.
+
+### SFX (18 files)
+
+`addons/top_down/assets/sounds/*.wav` — `button_pressed`, `damage_0`, `jump_1`,
+`kill_0`, `kill_1`, `menu_back`, `misc_0`, `pickup_1`..`pickup_6`, `shoot_1`,
+`shoot_4`, `slime_throw_1`, `split_1`, `stomp_1`. Same author and licence as the
+BGM above (nezvers / top_down template, free for commercial use). Played through
+the `SoundManager` autoload on the `Sounds` bus.
