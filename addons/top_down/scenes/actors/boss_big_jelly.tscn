@@ -62,10 +62,10 @@ description = "ActorStatsResource probably need to be unique for each Actor type
 [sub_resource type="Resource" id="Resource_y76f1"]
 resource_name = "Health resource"
 script = ExtResource("4_k4c3x")
-hp = 200.0
-max_hp = 200.0
-reset_hp = 200.0
-reset_max_hp = 200.0
+hp = 120.0
+max_hp = 120.0
+reset_hp = 120.0
+reset_max_hp = 120.0
 is_dead = false
 version = 0
 not_saved = false

@@ -401,3 +401,11 @@ No synthesized audio found — documentation-only change (commit `d9dd166`, not 
 - **Credits**: CREDITS.md completed with per-asset license section.
 - **Tests**: tools/audio_assets_test 4/4 PASS.
 - **APK**: 36.08 -> 36.08 MB (+0.00 MB, docs-only). Note: export must use --export-debug (release keystore absent).
+
+## Difficulty tuning pass (2026-12-20)
+
+User feedback: 009 too hard. Test-first `tools/test_difficulty_floor` (RED 7 FAIL -> GREEN 11/11):
+- Player HP 50 -> 80 (`player_health.tres`)
+- slime/zombie/crawler HP 50 -> 30, slime_small 30 -> 20, boss BigJelly 200 -> 120
+- room_0/room_1 waves 10/10/10 + boss -> 6/8/10 + boss
+- Battery: test_shooter PASS (fails=0), door/retry/touch/w6/audio all PASS. Not pushed.

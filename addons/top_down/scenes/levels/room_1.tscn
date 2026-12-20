@@ -23,13 +23,13 @@
 [sub_resource type="Resource" id="Resource_avoxj"]
 script = ExtResource("5_7frwm")
 is_boss = false
-count = 10
+count = 6
 instance_list = Array[ExtResource("6_t3b7o")]([ExtResource("7_8b3ag"), ExtResource("8_vssl0")])
 
 [sub_resource type="Resource" id="Resource_3f22w"]
 script = ExtResource("5_7frwm")
 is_boss = false
-count = 10
+count = 8
 instance_list = Array[ExtResource("6_t3b7o")]([ExtResource("7_8b3ag"), ExtResource("8_vssl0")])
 
 [sub_resource type="Resource" id="Resource_iyyns"]
