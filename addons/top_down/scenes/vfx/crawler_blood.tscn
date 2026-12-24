@@ -1,8 +1,12 @@
-[gd_scene load_steps=4 format=3 uid="uid://bsidhmtylyrve"]
+[gd_scene load_steps=6 format=3 uid="uid://bsidhmtylyrve"]
 
 [ext_resource type="Material" uid="uid://dh55irc80dvm7" path="res://addons/top_down/resources/materials/dust_particle_material.tres" id="1_kqgv6"]
 [ext_resource type="Material" uid="uid://d1f5id26o7mp4" path="res://addons/top_down/resources/ParticleProcessMaterial/crawler_blood_process_material.tres" id="2_iay0c"]
 [ext_resource type="Texture2D" uid="uid://v48ccgwspkcp" path="res://addons/top_down/assets/images/vfx/dust_4_strip.png" id="3_ftkqp"]
+[ext_resource type="Texture2D" path="res://fx/glow.png" id="4_glow"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_blood_glow"]
+blend_mode = 1
 
 [node name="CrawlerBlood" type="GPUParticles2D"]
 material = ExtResource("1_kqgv6")
@@ -11,3 +15,9 @@ process_material = ExtResource("2_iay0c")
 texture = ExtResource("3_ftkqp")
 lifetime = 3.0
 randomness = 1.0
+
+[node name="Glow" type="Sprite2D" parent="."]
+scale = Vector2(0.35, 0.35)
+modulate = Color(0.85, 0.12, 0.12, 0.22)
+texture = ExtResource("4_glow")
+material = SubResource("CanvasItemMaterial_blood_glow")

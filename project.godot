@@ -26,6 +26,8 @@ TouchState="*res://addons/top_down/scripts/ui/touch/TouchState.gd"
 
 VfxBudget="*res://addons/top_down/scripts/vfx/VfxBudget.gd"
 
+VisualFx="*res://fx/VisualFx.gd"
+
 CykTest="*res://CykTest.gd"
 
 SoundManager="*res://addons/top_down/scenes/autoloads/sound_manager.tscn"

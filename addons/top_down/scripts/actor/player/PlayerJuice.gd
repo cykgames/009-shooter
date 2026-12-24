@@ -32,6 +32,12 @@ func _on_damaged()->void:
 	else:
 		_animation_player.play("white_flash")
 	player_damage_shake.play()
+	# Subtle full-screen tint through the shared VisualFx post pass. The autoload
+	# is a no-op when absent or headless (no shader material built), so tests and
+	# dedicated servers are unaffected.
+	var _vfx:Node = get_node_or_null("/root/VisualFx")
+	if _vfx != null and _vfx.has_method("flash"):
+		_vfx.call("flash", Color(1.0, 0.3, 0.25), 0.28, 4.5)
 
 ## Receives data for every damage dealt
 ## Use for screenshake

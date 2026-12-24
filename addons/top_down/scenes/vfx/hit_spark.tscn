@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Texture2D" path="res://addons/top_down/assets/images/vfx/spark_strip4.png" id="1_spark"]
 [ext_resource type="Script" path="res://addons/great_games_library/resources/InstanceResource/PoolNode.gd" id="2_pool"]
+[ext_resource type="Texture2D" path="res://fx/glow.png" id="3_glow"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_spark"]
 blend_mode = 1
@@ -36,6 +37,18 @@ tracks/1/keys = {
 "method": &"pool_return"
 }]
 }
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Glow:modulate:a")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.85, 0.0]
+}
 
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_spark"]
 _data = {
@@ -44,6 +57,13 @@ _data = {
 
 [node name="HitSpark" type="Node2D"]
 z_index = 4
+
+[node name="Glow" type="Sprite2D" parent="." index="0"]
+offset = Vector2(0, -2)
+scale = Vector2(0.26, 0.26)
+modulate = Color(1, 0.78, 0.42, 0.85)
+texture = ExtResource("3_glow")
+material = SubResource("CanvasItemMaterial_spark")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 offset = Vector2(0, -2)

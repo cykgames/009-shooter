@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://dc8ulx4o43ue3"]
+[gd_scene load_steps=11 format=3 uid="uid://dc8ulx4o43ue3"]
 
 [ext_resource type="PackedScene" uid="uid://beifde6xst23w" path="res://addons/top_down/scenes/projectiles/projectile.tscn" id="1_omfnw"]
 [ext_resource type="Script" path="res://addons/top_down/scripts/damage/properties/DamageTypeResource.gd" id="2_6qsna"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://djobi3eqlcjvo" path="res://addons/top_down/scenes/vfx/trail_particle.tscn" id="3_f731g"]
 
 [ext_resource type="Resource" path="res://addons/top_down/resources/InstanceResources/vfx/hit_spark_instance.tres" id="90_w6spark"]
+[ext_resource type="Texture2D" path="res://fx/glow.png" id="10_glow"]
 [sub_resource type="Resource" id="Resource_0qe4y"]
 script = ExtResource("2_6qsna")
 value = 10.0
@@ -14,6 +15,9 @@ type = 0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_pv4mq"]
 radius = 2.0
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_bullet_glow"]
+blend_mode = 1
 
 [node name="Bullet" instance=ExtResource("1_omfnw")]
 
@@ -25,6 +29,13 @@ kickback = 60.0
 modulate = Color(1, 0.983333, 0, 0.168627)
 scale = Vector2(0.75, 0.75)
 texture = ExtResource("2_gpamq")
+
+[node name="Glow" type="Sprite2D" parent="."]
+position = Vector2(0, -8)
+scale = Vector2(0.17, 0.17)
+modulate = Color(1, 0.9, 0.45, 0.5)
+texture = ExtResource("10_glow")
+material = SubResource("CanvasItemMaterial_bullet_glow")
 
 [node name="ProjectileMover" parent="." index="2"]
 movement_type = 1

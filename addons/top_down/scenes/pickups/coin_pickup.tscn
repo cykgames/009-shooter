@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3 uid="uid://bvfkka3li031y"]
+[gd_scene load_steps=17 format=3 uid="uid://bvfkka3li031y"]
 
 [ext_resource type="Texture2D" uid="uid://bevk5id3o0bei" path="res://addons/top_down/assets/images/shadow.png" id="1_mf3v2"]
 [ext_resource type="Script" path="res://addons/great_games_library/nodes/utility/FixSpawnOverlap.gd" id="1_tigs2"]
@@ -9,6 +9,10 @@
 [ext_resource type="Resource" uid="uid://b8o2o4evevl8k" path="res://addons/top_down/resources/ReferenceNodeResources/player_reference.tres" id="5_lp18v"]
 [ext_resource type="Resource" uid="uid://bjtsmmvr7yblf" path="res://addons/top_down/resources/sounds/coin_pickup.tres" id="6_87rvl"]
 [ext_resource type="Resource" uid="uid://dedx0gi4fowby" path="res://addons/top_down/resources/global_resources/axis_multiplication_resource.tres" id="8_q73te"]
+[ext_resource type="Texture2D" path="res://fx/glow.png" id="9_glow"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_pickup_glow"]
+blend_mode = 1
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_6f5a1"]
 size = Vector2(32, 16)
@@ -75,6 +79,13 @@ shape = SubResource("CircleShape2D_2255k")
 modulate = Color(1, 0.983333, 0, 0.168627)
 scale = Vector2(0.75, 0.75)
 texture = ExtResource("1_mf3v2")
+
+[node name="Glow" type="Sprite2D" parent="."]
+position = Vector2(0, -4)
+scale = Vector2(0.24, 0.24)
+modulate = Color(1, 0.85, 0.35, 0.35)
+texture = ExtResource("9_glow")
+material = SubResource("CanvasItemMaterial_pickup_glow")
 
 [node name="Visuals" type="Node2D" parent="."]
 
