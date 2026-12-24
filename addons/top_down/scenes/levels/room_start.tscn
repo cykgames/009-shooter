@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=4 uid="uid://3betq3gbp57h"]
+[gd_scene load_steps=14 format=4 uid="uid://3betq3gbp57h"]
 
 [ext_resource type="PackedScene" uid="uid://cpjckxc4g3s0w" path="res://addons/top_down/scenes/levels/room_template.tscn" id="1_y7b64"]
 [ext_resource type="PackedScene" uid="uid://dcon4vj7ampja" path="res://addons/top_down/scenes/obstacles/door.tscn" id="2_udm57"]
@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/prop_barrel.tscn" id="90_w6barrel"]
 [ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/prop_torch.tscn" id="90_w6torch"]
 [ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/decal_crack.tscn" id="90_w6crack"]
+[ext_resource type="Texture2D" path="res://fx/ao_fade.png" id="90_v2lite"]
 [sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_dg6si"]
 points = PackedVector2Array(0, 8, 16, 0, 0, -8, -16, 0)
 
@@ -250,3 +251,13 @@ floor_layer = NodePath("../../Background/FloorLayer")
 blocking_layers = [NodePath("../../Background/ObstacleLayer"), NodePath("../../WallLayer_Ysorted")]
 decor_root = NodePath("..")
 floor_decor_layer = NodePath("../../Background/FloorDecorLayer")
+
+[node name="PlayerLight" type="PointLight2D" parent="."]
+position = Vector2(120, 121)
+texture = ExtResource("90_v2lite")
+texture_scale = Vector2(1.6, 1.6)
+color = Color(1, 0.96, 0.88, 1)
+energy = 0.45
+range_z_max = 220.0
+range_item_cull_mask = 4294967295
+shadow_enabled = false

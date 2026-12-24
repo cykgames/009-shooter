@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3 uid="uid://cpjckxc4g3s0w"]
+[gd_scene load_steps=32 format=3 uid="uid://cpjckxc4g3s0w"]
 
 [ext_resource type="PackedScene" uid="uid://b7epulhnnr8d3" path="res://addons/top_down/scenes/tile_layers/floor_layer.tscn" id="1_61pqv"]
 [ext_resource type="PackedScene" uid="uid://cj0ewvpy5oege" path="res://addons/top_down/scenes/tile_layers/obstacle_layer.tscn" id="2_ug67p"]
@@ -28,6 +28,7 @@
 [ext_resource type="Script" path="res://addons/great_games_library/nodes/utility/DebugDraw.gd" id="26_l7fet"]
 
 [ext_resource type="TileSet" path="res://addons/top_down/resources/tilesets/tileset_isometric_floors.tres" id="90_w6floors"]
+[ext_resource type="Texture2D" path="res://fx/ao_fade.png" id="90_v2lite"]
 [sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_pkurn"]
 points = PackedVector2Array(-16, 0, 0, 8, 16, 0, 0, -8)
 
@@ -160,3 +161,13 @@ game_over_scene_path = "res://addons/top_down/scenes/ui/screens/game_over.tscn"
 
 [node name="DebugDraw" type="Node2D" parent="."]
 script = ExtResource("26_l7fet")
+
+[node name="PlayerLight" type="PointLight2D" parent="."]
+position = Vector2(195, 150)
+texture = ExtResource("90_v2lite")
+texture_scale = Vector2(1.6, 1.6)
+color = Color(1, 0.96, 0.88, 1)
+energy = 0.45
+range_z_max = 220.0
+range_item_cull_mask = 4294967295
+shadow_enabled = false

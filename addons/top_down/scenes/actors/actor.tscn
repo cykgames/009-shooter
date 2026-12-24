@@ -1,6 +1,6 @@
 [gd_scene load_steps=46 format=3 uid="uid://botai66n8rwt3"]
 
-[ext_resource type="Texture2D" uid="uid://bevk5id3o0bei" path="res://addons/top_down/assets/images/shadow.png" id="1_1xdx7"]
+[ext_resource type="Texture2D" path="res://fx/shadow.png" id="90_v2shx"]
 [ext_resource type="Script" uid="uid://kjvhpm5y61xb" path="res://addons/great_games_library/nodes/ResourceNode/ResourceNode.gd" id="1_atd7g"]
 [ext_resource type="Texture2D" uid="uid://dlnar218r3sii" path="res://addons/top_down/assets/images/characters/plumber_16x16_strip8.png" id="1_s6o32"]
 [ext_resource type="Script" uid="uid://cke22g3r77rke" path="res://addons/great_games_library/nodes/AreaTransmitter/AreaReceiver2D.gd" id="1_vf4rt"]
@@ -16,7 +16,6 @@
 [ext_resource type="Script" uid="uid://drjowwxypperd" path="res://addons/top_down/scripts/damage/DamageResource.gd" id="8_dsg0c"]
 [ext_resource type="Script" uid="uid://bm24hanneddqt" path="res://addons/top_down/scripts/actor/CharacterState.gd" id="9_caq0j"]
 [ext_resource type="Script" uid="uid://bjcvb5532mgfm" path="res://addons/top_down/scripts/damage/ActorDamage.gd" id="10_tpsh5"]
-[ext_resource type="Shader" uid="uid://mswl35phaudd" path="res://addons/top_down/scripts/shaders/color_flash.gdshader" id="11_p4kmh"]
 [ext_resource type="Resource" uid="uid://byppueuo3drya" path="res://addons/top_down/resources/sounds/damage.tres" id="11_wwbua"]
 [ext_resource type="Resource" uid="uid://dedx0gi4fowby" path="res://addons/top_down/resources/global_resources/axis_multiplication_resource.tres" id="14_7u4bv"]
 [ext_resource type="Script" uid="uid://c12f5cgav5gvf" path="res://addons/top_down/scripts/damage/DamageCooldown.gd" id="14_gnke1"]
@@ -26,6 +25,7 @@
 [ext_resource type="Script" uid="uid://dv83lyrd01i1q" path="res://addons/top_down/scripts/actor/DamageDisplay.gd" id="26_oudld"]
 [ext_resource type="Script" uid="uid://b2pbj40ssvyeu" path="res://addons/top_down/scripts/damage/DamageSetup.gd" id="28_oavm0"]
 [ext_resource type="Script" uid="uid://dbfo8pojgaitr" path="res://addons/top_down/scripts/damage/StatusSetup.gd" id="29_t6rdw"]
+[ext_resource type="Shader" path="res://addons/top_down/scripts/shaders/actor_shade.gdshader" id="90_v2shd"]
 
 [sub_resource type="Resource" id="Resource_u7p0r"]
 resource_name = "movement  properties"
@@ -115,7 +115,7 @@ size = Vector2(8, 4)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_218jm"]
 resource_local_to_scene = true
-shader = ExtResource("11_p4kmh")
+shader = ExtResource("90_v2shd")
 shader_parameter/overlay = Color(1, 1, 1, 1)
 shader_parameter/blend = 0.0
 
@@ -223,8 +223,10 @@ area_receiver = NodePath("..")
 resource_node = NodePath("../../ResourceNode")
 
 [node name="Shadow" type="Sprite2D" parent="."]
-modulate = Color(0.0196078, 0.0352941, 0.0784314, 0.454902)
-texture = ExtResource("1_1xdx7")
+modulate = Color(0.0196078, 0.0352941, 0.0784314, 0.501961)
+position = Vector2(0, 3)
+scale = Vector2(0.375, 0.21875)
+texture = ExtResource("90_v2shx")
 
 [node name="Body" type="Node2D" parent="."]
 

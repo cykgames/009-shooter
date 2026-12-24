@@ -10,7 +10,7 @@
 [ext_resource type="Script" path="res://addons/top_down/scripts/damage/DamageResource.gd" id="8_j5uyp"]
 [ext_resource type="Script" path="res://addons/great_games_library/nodes/AreaTransmitter/AreaReceiver2D.gd" id="9_h7og4"]
 [ext_resource type="Script" path="res://addons/great_games_library/nodes/AreaTransmitter/DataChannelReceiver.gd" id="10_y3fbf"]
-[ext_resource type="Texture2D" uid="uid://0m113tmce32v" path="res://addons/top_down/assets/images/shadow_big.png" id="11_8wnli"]
+[ext_resource type="Texture2D" path="res://fx/shadow.png" id="90_v2shx"]
 [ext_resource type="Script" path="res://addons/great_games_library/nodes/AreaTransmitter/ShapeCastTransmitter2D.gd" id="11_t3c8m"]
 [ext_resource type="Script" path="res://addons/great_games_library/nodes/AreaTransmitter/DataChannelTransmitter.gd" id="12_e4ngx"]
 [ext_resource type="Shader" path="res://addons/top_down/scripts/shaders/color_flash.gdshader" id="12_ne4r3"]
@@ -345,9 +345,10 @@ try_next_frame = false
 transmission_resource = SubResource("Resource_xt1ad")
 
 [node name="Shadow" type="Sprite2D" parent="."]
-modulate = Color(0.0196078, 0.0352941, 0.0784314, 0.454902)
-position = Vector2(0, -11)
-texture = ExtResource("11_8wnli")
+modulate = Color(0.0196078, 0.0352941, 0.0784314, 0.501961)
+position = Vector2(0, -8)
+scale = Vector2(1.5, 0.9)
+texture = ExtResource("90_v2shx")
 
 [node name="Body" type="Node2D" parent="."]
 position = Vector2(0, -11)

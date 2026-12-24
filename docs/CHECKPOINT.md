@@ -409,3 +409,63 @@ User feedback: 009 too hard. Test-first `tools/test_difficulty_floor` (RED 7 FAI
 - slime/zombie/crawler HP 50 -> 30, slime_small 30 -> 20, boss BigJelly 200 -> 120
 - room_0/room_1 waves 10/10/10 + boss -> 6/8/10 + boss
 - Battery: test_shooter PASS (fails=0), door/retry/touch/w6/audio all PASS. Not pushed.
+
+## VFX pass 2 — characters & scenes (2026-12-24)
+
+Visual-only pass (user: 「角色或場景也可以改逼真一點嗎」→「全做」). Targets
+silhouette / shading / grounding / scene composition on top of the committed
+pass-1 VFX kit (`85b8973`). No gameplay, collision, level-data, navigation,
+HUD, input, scoring, audio or save-format changes; `gl_compatibility` kept.
+
+### Changes
+
+- **Actor shading shader** — new `addons/top_down/scripts/shaders/actor_shade.gdshader`
+  (+`.uid`): canvas_item 2-tone pixel shading (bottom-half darkening) + top-silhouette
+  rim highlight, sampled on the native 16px pixel grid so it stays crisp under the 2x
+  camera zoom. Declares the same `overlay`/`blend` uniforms as `color_flash.gdshader`,
+  so the ColorFlash AnimationPlayer damage-flash still drives `blend`. Swapped in for
+  `color_flash.gdshader` on the ShaderMaterial of actor / player / zombie /
+  zombie_crawler / slime / slime_small / boss_big_jelly.
+- **Contact shadows** — actor.tscn's existing `Shadow` Sprite2D re-textured to the
+  shared `fx/shadow.png` soft blob and repositioned/rescaled; prop_barrel / prop_bones /
+  prop_crate / prop_rock each gain a `Shadow` Sprite2D (child index 0, drawn behind the
+  sprite). Visual only — no collision shapes or node-path lookups touched.
+- **Floor retint** — new `tools/gen_floor_v2.py` (idempotent, PIL) re-shades the 16
+  isometric diamond tiles of `tileset_isometric_floor.png`: 2-step grout AO falloff,
+  ±4% deterministic per-tile brightness, hairline cracks / pebble speckles, fake
+  top-left key light + bottom-right shade. Base/grout hue and tile geometry preserved
+  (texture_origin unchanged); the tileset `.import` filter settings are untouched.
+- **Room ambient light** — room_0 / room_1 / room_start / room_template each gain one
+  `PointLight2D` "PlayerLight" (warm `Color(1,0.96,0.88)`, energy 0.45,
+  `shadow_enabled=false`, `fx/ao_fade.png` texture). Stays within the `w6_polish_test`
+  `MAX_LIGHTS=8` budget; no shadow-casting light added.
+- **Shared kit v2** — `fx/glow_fx.gd` adds cached `shadow_mat` / `blob_shadow_2d` /
+  `blob_shadow_3d` / `lit_mat` / `emissive_mat` plus `shadow_texture()` /
+  `ao_fade_texture()`. New shared textures `fx/shadow.png` (1.5 KB) + `fx/ao_fade.png`
+  (226 B) with their `.import`; `fx/detail_noise.png` / `fx/detail_normal.png`
+  regenerated (richer multi-scale grain). Every material is colour/strength-keyed
+  cached — no per-instance unique resources.
+
+### Why cheap
+
+One shared shadow texture + cached materials; shadows are static Sprite2D (no scripts,
+no particles, no shadow casting). Node additions are 1 shadow sprite per prop instance
+and 1 light per room — both inside the test budgets. APK growth is ~2 KB of new
+textures plus one small shader.
+
+### Verification
+
+- Headless battery, all rc=0 with no FAIL / SCRIPT ERROR lines:
+  `SHOOTER_TEST_PASS`, `DIFFICULTY_FLOOR_PASS`, `DOOR_TEST_PASS`, `RETRY_TEST_PASS`,
+  `TOUCH_EVENTS_PASS`, `W6_POLISH_PASS`, `AUDIO_PASS`.
+- Screenshot `build/vfx2_shot.png` (960x540, inspected with the image reader):
+  consistent purple isometric floor (no broken/misaligned tiles, seams or black
+  squares), player drop-shadow correctly placed under the sprite, balanced brightness,
+  subtle warm room glow, no z-fighting or missing-texture checkerboards.
+- **Pre-existing boot note (not from this pass)**: a headless boot of the default
+  scene logs a few non-fatal `script = ExtResource` *Parse Error* lines from the
+  threaded `BootPreloader` racing the `class_name` registry (which files fail varies
+  run-to-run). Reproduced identically on a clean HEAD worktree with no VFX2 changes,
+  so it predates this pass; the game still boots and every test above is green. Left
+  untouched — boot infrastructure is out of scope for a visual-only pass.
+- Commit: local only (no push).
