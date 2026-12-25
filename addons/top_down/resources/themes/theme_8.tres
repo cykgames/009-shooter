@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/ThemeConfig.gd" id="1_theme"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/final_pillar.tscn" id="2_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/final_brazier.tscn" id="3_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/final_rune.tscn" id="4_prop"]
+
+[resource]
+resource_name = "final"
+script = ExtResource("1_theme")
+theme_name = "final"
+floor_tint = Color(0.82, 0.58, 0.58, 1)
+ambient_color = Color(0.82, 0.58, 0.58, 1)
+background_color = Color(0.05, 0.012, 0.016, 1)
+light_color = Color(1.0, 0.55, 0.4, 1)
+light_energy = 0.55
+prop_scenes = [ExtResource("2_prop"), ExtResource("3_prop"), ExtResource("4_prop")]
+floor_tileset = null
+wall_tileset = null
+fog_color = Color(0.35, 0.05, 0.05, 1)
+fog_energy = 0.12
+music_track = "game"

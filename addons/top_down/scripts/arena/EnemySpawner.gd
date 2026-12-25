@@ -47,6 +47,12 @@ func _cleanup()->void:
 	spawn_point_resource.position_list.clear()
 	spawn_point_resource.boss_position_list.clear()
 	ActiveEnemy.root = ActiveEnemyResource.new()
+	# Hardening: clear ALL static enemy state on room exit. Without this,
+	# branches/instances leaked by enemies freed without dying (retry/reload
+	# with live enemies) poison the next room: _active_count stays high and
+	# the spawner silently stops spawning.
+	ActiveEnemy.active_instances.clear()
+	ActiveEnemy.instance_dictionary.clear()
 
 ## Decide if new enemy needs to be created.
 ## Don't like idea of _process, but is continiously check when spawnpoint is safe to use

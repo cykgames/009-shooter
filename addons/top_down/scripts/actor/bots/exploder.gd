@@ -1,5 +1,5 @@
 class_name Exploder
-extends Node
+extends Node2D
 ## Death explosion for the exploder enemy (CAMPAIGN_DESIGN section 3).
 ##
 ## On ActorDamage.actor_died, waits a 0.3 s fuse, then spawns the existing

@@ -36,7 +36,7 @@ extends Resource
 @export var music_track: String = "game"
 
 const THEME_DIR := "res://addons/top_down/resources/themes"
-const THEME_COUNT := 8
+const THEME_COUNT := 9
 
 ## Load theme by id (0..THEME_COUNT-1). Falls back to a neutral default
 ## ThemeConfig (never null) so callers can always apply it.

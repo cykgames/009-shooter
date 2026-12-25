@@ -56,7 +56,9 @@ static func build(p_level: int) -> LevelConfig:
 	var cfg := LevelConfig.new()
 	cfg.level = clampi(p_level, 1, MAX_LEVEL)
 	var lv: int = cfg.level
-	cfg.theme_id = int((lv - 1) / 12.0) % 8
+	# Final level (100) gets its own 9th theme (obsidian/blood arena) so the
+	# last boss fight never reuses an earlier theme's look.
+	cfg.theme_id = 8 if lv == 100 else int((lv - 1) / 12.0) % 8
 	cfg.room_seed = lv * 7919 + 13
 	cfg.is_boss_level = (lv % 10 == 0)
 	cfg.wave_count = clampi(3 + int((lv - 1) / 8.0), 3, 8)

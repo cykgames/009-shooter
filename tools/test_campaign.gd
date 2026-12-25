@@ -2,8 +2,8 @@ extends Node
 ## Headless campaign regression for 009-shooter.
 ## Verifies:
 ##   1. LevelConfig.build(1..100): waves valid, every enemy/boss path exists,
-##      theme_id in 0..7, exactly 10 boss levels each with one boss wave.
-##   2. ThemeConfig.load_theme(0..7): non-null with props; out-of-range fallback.
+##      theme_id in 0..8, exactly 10 boss levels each with one boss wave.
+##   2. ThemeConfig.load_theme(0..8): non-null with props; out-of-range fallback.
 ##   3. campaign_room.tscn loads and CampaignFlow._ready runs without errors.
 ##   4. Player is granted a starting weapon (shared inventory + WeaponManager).
 ##   5. Lethal damage is intercepted: a life is lost and the player survives.
@@ -58,7 +58,7 @@ func _test_level_data() -> void:
 			if first_bad == "":
 				first_bad = "L%d level mismatch" % lv
 			continue
-		if cfg.theme_id < 0 or cfg.theme_id > 7:
+		if cfg.theme_id < 0 or cfg.theme_id > ThemeConfig.THEME_COUNT - 1:
 			bad += 1
 			if first_bad == "":
 				first_bad = "L%d theme_id out of range (%d)" % [lv, cfg.theme_id]
@@ -97,16 +97,16 @@ func _test_level_data() -> void:
 
 
 func _test_themes() -> void:
-	print("--- ThemeConfig.load_theme 0..7 ---")
+	print("--- ThemeConfig.load_theme 0..%d ---" % (ThemeConfig.THEME_COUNT - 1))
 	var bad := 0
-	for i in range(8):
+	for i in range(ThemeConfig.THEME_COUNT):
 		var t: ThemeConfig = ThemeConfig.load_theme(i)
 		if t == null:
 			bad += 1
 			continue
 		if t.prop_scenes.is_empty():
 			bad += 1
-	_expect(bad == 0, "all 8 themes load with props (bad=%d)" % bad)
+	_expect(bad == 0, "all %d themes load with props (bad=%d)" % [ThemeConfig.THEME_COUNT, bad])
 	var fb: ThemeConfig = ThemeConfig.load_theme(99)
 	_expect(fb != null, "load_theme out-of-range returns a fallback (never null)")
 
