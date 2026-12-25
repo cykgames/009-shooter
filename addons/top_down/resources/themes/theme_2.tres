@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/ThemeConfig.gd" id="1_theme"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/cemetery_cross.tscn" id="2_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/cemetery_tombstone.tscn" id="3_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/cemetery_lantern.tscn" id="4_prop"]
+
+[resource]
+resource_name = "cemetery"
+script = ExtResource("1_theme")
+theme_name = "cemetery"
+floor_tint = Color(0.66, 0.7, 0.82, 1)
+ambient_color = Color(0.66, 0.7, 0.82, 1)
+background_color = Color(0.046, 0.049, 0.058, 1)
+light_color = Color(0.75, 0.85, 1.0, 1)
+light_energy = 0.35
+prop_scenes = [ExtResource("2_prop"), ExtResource("3_prop"), ExtResource("4_prop")]
+floor_tileset = null
+wall_tileset = null
+music_track = "game"

@@ -34,6 +34,7 @@ SoundManager="*res://addons/top_down/scenes/autoloads/sound_manager.tscn"
 Music="*res://addons/top_down/scenes/autoloads/music.tscn"
 Transition="*res://addons/top_down/scenes/autoloads/transition.tscn"
 PersistentData="*res://addons/top_down/scenes/autoloads/persistent_data.tscn"
+Campaign="*res://scripts/campaign/Campaign.gd"
 
 [display]
 

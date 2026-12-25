@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/ThemeConfig.gd" id="1_theme"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/hell_brazier.tscn" id="2_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/hell_skull.tscn" id="3_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/hell_lavarock.tscn" id="4_prop"]
+
+[resource]
+resource_name = "hell"
+script = ExtResource("1_theme")
+theme_name = "hell"
+floor_tint = Color(0.88, 0.6, 0.52, 1)
+ambient_color = Color(0.88, 0.6, 0.52, 1)
+background_color = Color(0.062, 0.042, 0.037, 1)
+light_color = Color(1.0, 0.55, 0.25, 1)
+light_energy = 0.6
+prop_scenes = [ExtResource("2_prop"), ExtResource("3_prop"), ExtResource("4_prop")]
+floor_tileset = null
+wall_tileset = null
+music_track = "game"

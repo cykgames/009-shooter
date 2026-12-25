@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/ThemeConfig.gd" id="1_theme"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/factory_barrel.tscn" id="2_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/factory_gear.tscn" id="3_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/factory_furnace.tscn" id="4_prop"]
+
+[resource]
+resource_name = "factory"
+script = ExtResource("1_theme")
+theme_name = "factory"
+floor_tint = Color(0.86, 0.72, 0.58, 1)
+ambient_color = Color(0.86, 0.72, 0.58, 1)
+background_color = Color(0.06, 0.05, 0.041, 1)
+light_color = Color(1.0, 0.75, 0.4, 1)
+light_energy = 0.5
+prop_scenes = [ExtResource("2_prop"), ExtResource("3_prop"), ExtResource("4_prop")]
+floor_tileset = null
+wall_tileset = null
+music_track = "game"

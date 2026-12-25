@@ -1,0 +1,25 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/props/themes/hell_brazier.png" id="1_prop"]
+[ext_resource type="Texture2D" path="res://fx/shadow.png" id="90_v2shx"]
+[ext_resource type="Texture2D" path="res://addons/top_down/assets/images/vfx/light_glow_32.png" id="3_glow"]
+
+[node name="PropHellBrazier" type="Node2D"]
+y_sort_enabled = true
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+offset = Vector2(0, -8)
+texture = ExtResource("1_prop")
+
+[node name="Shadow" type="Sprite2D" parent="." index="0"]
+modulate = Color(0.0196078, 0.0352941, 0.0784314, 0.4)
+position = Vector2(0, 0.2)
+scale = Vector2(0.5, 0.32)
+texture = ExtResource("90_v2shx")
+
+[node name="Light" type="PointLight2D" parent="."]
+position = Vector2(0, -14)
+texture = ExtResource("3_glow")
+color = Color(1.0, 0.55, 0.25, 1)
+energy = 0.9
+texture_scale = 1.5

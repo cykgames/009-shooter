@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ThemeConfig" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/ThemeConfig.gd" id="1_theme"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/lab_canister.tscn" id="2_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/lab_console.tscn" id="3_prop"]
+[ext_resource type="PackedScene" path="res://addons/top_down/scenes/props/themes/lab_flask.tscn" id="4_prop"]
+
+[resource]
+resource_name = "lab"
+script = ExtResource("1_theme")
+theme_name = "lab"
+floor_tint = Color(0.72, 0.84, 0.92, 1)
+ambient_color = Color(0.72, 0.84, 0.92, 1)
+background_color = Color(0.05, 0.059, 0.065, 1)
+light_color = Color(0.9, 0.97, 1.0, 1)
+light_energy = 0.5
+prop_scenes = [ExtResource("2_prop"), ExtResource("3_prop"), ExtResource("4_prop")]
+floor_tileset = null
+wall_tileset = null
+music_track = "game"
