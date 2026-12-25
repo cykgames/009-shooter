@@ -190,6 +190,11 @@ func _press(p: Vector2, index: int, event: InputEvent) -> void:
 		aim_stick.press_at(rp, index)
 		_aim_src = CykTest.lookup_input_seq(event.get_instance_id())
 		CykTest.route_push("aim", _aim_src, 1, true, [aim_stick.output.x, aim_stick.output.y])
+		return
+	# World tap (not a button/stick): tap-to-shoot request. PlayerInput
+	# consumes it, aims at the nearest enemy near the tap point and fires.
+	TouchState.tap_request = true
+	TouchState.tap_canvas_pos = p
 
 
 func _release(_p: Vector2, index: int, event: InputEvent) -> void:

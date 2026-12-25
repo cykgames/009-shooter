@@ -11,7 +11,14 @@ extends Node
 @export var resource_node:ResourceNode
 @export var action_resource:ActionResource
 
+## Tap-to-shoot: enemy collision layer (bit 3) and tap search radius (world units).
+const ENEMY_LAYER := 4
+const TAP_RADIUS := 160.0
+## Burst length after a tap shot (seconds).
+const TAP_BURST := 0.4
+
 var input_resource:InputResource
+var _tap_shoot_timer := 0.0
 
 func set_enabled(value:bool)->void:
 	enabled = value
@@ -58,7 +65,7 @@ func _input(event:InputEvent)->void:
 
 func _physics_process(_delta:float)->void:
 	if TouchState.touch_active:
-		_process_touch()
+		_process_touch(_delta)
 		return
 	
 	# Walking direction
@@ -88,18 +95,61 @@ func _physics_process(_delta:float)->void:
 
 ## Touch twin-stick path: same InputResource writes as the keyboard/mouse
 ## path above, sourced from the TouchState autoload (written by TouchControls).
-func _process_touch()->void:
+func _process_touch(delta:float)->void:
 	input_resource.set_axis(TouchState.move_axis)
+	
+	# Tap-to-shoot: one-shot aim + burst toward the tapped enemy.
+	if TouchState.tap_request:
+		TouchState.tap_request = false
+		_tap_shoot()
 	
 	if TouchState.aim_axis.length_squared() > 0.0001:
 		action_resource.mouse_aim = false
 		input_resource.set_aim_direction(TouchState.aim_axis.normalized())
 	
-	# Auto-fire while the aim stick is held beyond its deadzone.
-	input_resource.set_action(TouchState.shoot)
+	_tap_shoot_timer = maxf(0.0, _tap_shoot_timer - delta)
+	# Auto-fire while the aim stick is held beyond its deadzone, or during
+	# a tap-to-shoot burst.
+	input_resource.set_action(TouchState.shoot or _tap_shoot_timer > 0.0)
 	
 	if TouchState.switch_dir != 0:
 		input_resource.set_switch_weapon(TouchState.switch_dir)
 		TouchState.switch_dir = 0
 	
 	input_resource.set_action_2(TouchState.dash)
+
+## Tap-to-shoot: aim at the nearest enemy near the tapped point (or the
+## tapped point itself when no enemy is close) and fire a short burst.
+func _tap_shoot()->void:
+	var cam:Camera2D = position_node.get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var world_pos:Vector2 = cam.get_canvas_transform().affine_inverse() * TouchState.tap_canvas_pos
+	var shape := CircleShape2D.new()
+	shape.radius = TAP_RADIUS
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.transform = Transform2D(0.0, world_pos)
+	query.collision_mask = ENEMY_LAYER
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	var best:Node2D = null
+	var best_dist := INF
+	for hit in position_node.get_world_2d().direct_space_state.intersect_shape(query, 16):
+		var body := hit.collider as Node2D
+		if body == null or body == position_node:
+			continue
+		var dist:float = body.global_position.distance_to(world_pos)
+		if dist < best_dist:
+			best_dist = dist
+			best = body
+	var dir:Vector2
+	if best != null:
+		dir = (best.global_position - position_node.global_position).normalized()
+	else:
+		dir = (world_pos - position_node.global_position).normalized()
+	if dir.length_squared() < 0.0001:
+		return
+	action_resource.mouse_aim = false
+	input_resource.set_aim_direction(dir)
+	_tap_shoot_timer = TAP_BURST
