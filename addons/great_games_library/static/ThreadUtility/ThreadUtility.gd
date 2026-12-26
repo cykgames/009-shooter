@@ -1,8 +1,17 @@
 class_name ThreadUtility
 extends Node
 
+## Web (HTML5) cannot start OS threads reliably here, so the boot preloader's
+## threaded loads never complete and the game hangs on the splash screen.
+## Load synchronously on Web; desktop/Android keep the threaded path.
+static func _use_sync_fallback() -> bool:
+	return OS.has_feature("web")
+
 ## Load a resource from path using a thread
 static func load_resource(path:String, receive_callback:Callable)->void:
+	if _use_sync_fallback():
+		receive_callback.call(load(path))
+		return
 	# create thread function to load resource and shut down the tread
 	var _thread_load:Callable = func (path:String, callback:Callable, thread:Thread)->PackedScene:
 		var _resource:Resource = load(path)
@@ -18,6 +27,13 @@ static func load_resource(path:String, receive_callback:Callable)->void:
 
 ## Load a resource from data list {path:String, callback:Callable(resource)}
 static func load_resource_list(data_list:Array[Dictionary], finish_callback:Callable = Callable())->void:
+	if _use_sync_fallback():
+		for _data:Dictionary in data_list:
+			var _res:Resource = load(_data.path)
+			_data.callback.call(_res)
+		if !finish_callback.is_null() && finish_callback.is_valid():
+			finish_callback.call()
+		return
 	# create thread function to load resources and shut down the tread
 	var _thread_load:Callable = func (data_list:Array[Dictionary], finish_callback:Callable, thread:Thread)->PackedScene:
 		for _data:Dictionary in data_list:
@@ -36,6 +52,13 @@ static func load_resource_list(data_list:Array[Dictionary], finish_callback:Call
 
 
 static func callback_list(callback_list:Array[Callable], finish_callback:Callable)->void:
+	if _use_sync_fallback():
+		for _callback:Callable in callback_list:
+			assert(_callback.is_null() && _callback.is_valid())
+			_callback.call()
+		if !finish_callback.is_null() && finish_callback.is_valid():
+			finish_callback.call()
+		return
 	var _thread_func:Callable = func (callback_list:Array[Callable], finish_callback:Callable, thread:Thread)->void:
 		for _callback:Callable in callback_list:
 			assert(_callback.is_null() && _callback.is_valid())
