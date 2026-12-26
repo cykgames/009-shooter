@@ -351,10 +351,19 @@ func _start_scaler() -> void:
 
 # ---------------------------------------------------------------- HUD
 func _build_hud() -> void:
+	# The HUD lives under a CanvasLayer. A Control added directly under this
+	# Node2D never resolves its anchors against the viewport (its anchorable
+	# parent rect stays 0x0), so every anchored child collapsed: the health bar
+	# sat at y=-34, the wave label at x=-150 and the clear/game-over overlay
+	# had zero size (invisible). Verified in a rendered desktop run and in
+	# portrait (480x1025): hud_root.size was (0,0).
+	var layer := CanvasLayer.new()
+	layer.name = "CampaignHudLayer"
+	add_child(layer)
 	hud_root = Control.new()
-	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(hud_root)
+	layer.add_child(hud_root)
 
 	level_label = _mk_label("LEVEL %d" % level_number, 18)
 	level_label.position = Vector2(12, 8)
@@ -371,10 +380,11 @@ func _build_hud() -> void:
 	wave_label.size = Vector2(138, 22)
 	hud_root.add_child(wave_label)
 
+	# Top-left column (level / lives / HP). The bottom-left stays free for the
+	# weapon inventory and, on portrait viewports, for the move stick disc.
 	health_bar = ProgressBar.new()
-	health_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	health_bar.position = Vector2(12, -34)
-	health_bar.size = Vector2(170, 18)
+	health_bar.position = Vector2(12, 58)
+	health_bar.size = Vector2(170, 16)
 	health_bar.max_value = 100.0
 	health_bar.value = 100.0
 	health_bar.show_percentage = false
@@ -383,7 +393,7 @@ func _build_hud() -> void:
 	hint_label = _mk_label("", 16)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	hint_label.position = Vector2(-160, 56)
+	hint_label.position = Vector2(-160, 84)
 	hint_label.size = Vector2(320, 24)
 	hud_root.add_child(hint_label)
 

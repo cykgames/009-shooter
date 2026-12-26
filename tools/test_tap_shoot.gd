@@ -155,6 +155,29 @@ func _run() -> void:
 	_expect(input_res.aim_direction.dot(aim_snapshot) > 0.999, "stick-zone tap does not re-aim")
 	_expect(not input_res.action_1, "stick-zone tap does not fire")
 
+	# --- Enemy tap INSIDE a stick zone must still aim at the enemy ---
+	# Portrait viewports (aspect expand -> 480x~1025) put the whole lower half
+	# under the stick zones; a tap on an enemy there used to grab the stick and
+	# aim along disc-centre -> finger instead of player -> target.
+	enemy.position = player.global_position + Vector2(60, 40)
+	await _frames(10)
+	var enemy2_canvas: Vector2 = cam.get_canvas_transform() * enemy.global_position
+	var enemy2_window := get_viewport().get_screen_transform() * enemy2_canvas
+	var aim_zone := Rect2(tc.aim_stick.position, tc.aim_stick.size)
+	print("TAP_INFO enemy2 canvas=%s aim_zone=%s" % [str(enemy2_canvas), str(aim_zone)])
+	_expect(aim_zone.has_point(enemy2_canvas), "enemy sits inside aim stick zone")
+	_touch(0, enemy2_window, true)
+	await _frames(3)
+	var grabbed_during := tc.aim_stick.touch_index()
+	_touch(0, enemy2_window, false)
+	await _frames(2)
+	var expected2 := (enemy.global_position - player.global_position).normalized()
+	var dot2 := input_res.aim_direction.dot(expected2)
+	_expect(dot2 > 0.98, "enemy tap inside stick zone aims at enemy (dot=%.3f)" % dot2)
+	_expect(input_res.action_1, "enemy tap inside stick zone fires")
+	_expect(grabbed_during == -1, "enemy tap inside stick zone does not grab aim stick")
+	await _frames(30)
+
 	_finish()
 
 

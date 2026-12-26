@@ -18,7 +18,6 @@ extends Control
 const DASH_RIGHT := 36.0
 const SWITCH_RIGHT := 124.0
 const PAUSE_RIGHT := 28.0
-const BUTTON_Y := 122.0
 const PAUSE_Y := 18.0
 ## Touch targets: the P1 pass measured DASH/WPN at 109 px on a 1080p phone
 ## (radius 16 design units x ~3.2 scale). Radius 20 renders ~128 px and, with
@@ -27,15 +26,29 @@ const BUTTON_RADIUS := 20.0
 const PAUSE_RADIUS := 16.0
 ## Same generous hit factor as the joystick grab radius.
 const HIT_SCALE := 1.5
-## Aim stick zone width (matches touch_controls.tscn offset span 240..480).
+## Stick zones sit on the bottom edge of the viewport. Their size is fixed and
+## the top follows the viewport height so tall portrait viewports (stretch mode
+## canvas_items + aspect expand -> 480 x ~1025 on a phone held upright) keep the
+## thumbs at the bottom instead of floating in the middle of the screen.
 const AIM_ZONE_W := 240.0
-const AIM_ZONE_TOP := 120.0
 const AIM_ZONE_H := 150.0
+const MOVE_ZONE_W := 240.0
+const MOVE_ZONE_H := 150.0
+## Stick homes inside their zones (unchanged from the 480x270 landscape design).
+const MOVE_HOME := Vector2(66, 82)
+const AIM_HOME := Vector2(174, 82)
+## Button row distance from the bottom edge: 270 - 122 at the 16:9 design.
+const BUTTON_BOTTOM := 148.0
+## World units around a tap inside which an enemy makes the tap "tap-to-shoot"
+## instead of grabbing whichever stick zone covers that screen area (must match
+## PlayerInput.TAP_RADIUS).
+const ENEMY_TAP_RADIUS := 160.0
+const ENEMY_LAYER := 4
 
 var dash_center := Vector2(444, 122)
 var switch_center := Vector2(356, 122)
 var pause_center := Vector2(452, 18)
-var _last_w := -1.0
+var _last_size := Vector2(-1, -1)
 
 const ACTION_RESOURCE_PATH := "res://addons/top_down/resources/global_resources/action_resource.tres"
 const PAUSE_RESOURCE_PATH := "res://addons/top_down/resources/global_resources/pause_resource.tres"
@@ -64,26 +77,31 @@ func _ready() -> void:
 	_relayout()
 
 
-## Right-anchor the aim stick zone and the DASH/WPN/pause cluster to the
-## viewport's right edge so wide aspects (e.g. 19.5:9 phones) keep the aim
-## thumb at the bottom-right instead of drifting toward screen center.
-## At the 480-wide 16:9 design this is identical to the original layout.
-## NOTE: the AimStick zone is ALSO right-anchored in touch_controls.tscn
-## (anchor_left/right=1, offsets -240..0) so it tracks the right edge from
-## instantiation even if this runtime assignment is deferred by layout.
+## Anchor the stick zones and the DASH/WPN cluster to the viewport's bottom
+## edge and the pause button to the top-right corner. Wide aspects (19.5:9)
+## keep the aim thumb at the right edge; tall portrait viewports (aspect
+## expand -> 480 x ~1025) keep the pads at the bottom where the thumbs are.
+## On the original 480x270 landscape design every value is identical to the
+## old fixed layout (button row y=122, zones y=120..270).
+## NOTE: touch_controls.tscn carries the same bottom/right anchors so the
+## zones are correct from instantiation even before this assignment runs.
 func _relayout() -> void:
 	var w := size.x
-	if w <= 0.0:
+	var h := size.y
+	if w <= 0.0 or h <= 0.0:
 		return
-	dash_center = Vector2(w - DASH_RIGHT, BUTTON_Y)
-	switch_center = Vector2(w - SWITCH_RIGHT, BUTTON_Y)
+	_last_size = size
+	dash_center = Vector2(w - DASH_RIGHT, h - BUTTON_BOTTOM)
+	switch_center = Vector2(w - SWITCH_RIGHT, h - BUTTON_BOTTOM)
 	pause_center = Vector2(w - PAUSE_RIGHT, PAUSE_Y)
-	aim_stick.position = Vector2(w - AIM_ZONE_W, AIM_ZONE_TOP)
+	move_stick.position = Vector2(0.0, h - MOVE_ZONE_H)
+	move_stick.size = Vector2(MOVE_ZONE_W, MOVE_ZONE_H)
+	aim_stick.position = Vector2(w - AIM_ZONE_W, h - AIM_ZONE_H)
 	aim_stick.size = Vector2(AIM_ZONE_W, AIM_ZONE_H)
 	# Homes assigned at runtime: scene property overrides for these were
 	# silently dropped in compiled-script APK exports (A54, 2026-11-16).
-	move_stick.set_home(Vector2(66, 82))
-	aim_stick.set_home(Vector2(174, 82))
+	move_stick.set_home(MOVE_HOME)
+	aim_stick.set_home(AIM_HOME)
 	queue_redraw()
 
 
@@ -108,8 +126,7 @@ func _release_all() -> void:
 
 func _physics_process(_delta: float) -> void:
 	# Re-anchor on first valid layout and on any aspect/resize change.
-	if size.x != _last_w:
-		_last_w = size.x
+	if size != _last_size:
 		_relayout()
 	# First touch on a touch-capable desktop flips TouchState.touch_active.
 	var show := TouchState.touch_active and not pause_bool_resource.value
@@ -179,6 +196,13 @@ func _press(p: Vector2, index: int, event: InputEvent) -> void:
 		TouchState.switch_dir = -1
 		queue_redraw()
 		return
+	# Tapping an enemy always aims and fires at it, even when the tap lands
+	# inside a stick zone. On a portrait viewport the stick zones cover the
+	# whole lower half, so without this the tap was hijacked into stick
+	# steering (aim = disc centre -> finger, not player -> target).
+	if _tap_hits_enemy(p):
+		_emit_tap_request(p)
+		return
 	var lp := p - move_stick.position
 	if move_stick.touch_index() == -1 and move_stick.can_activate(lp):
 		move_stick.press_at(lp, index)
@@ -193,8 +217,35 @@ func _press(p: Vector2, index: int, event: InputEvent) -> void:
 		return
 	# World tap (not a button/stick): tap-to-shoot request. PlayerInput
 	# consumes it, aims at the nearest enemy near the tap point and fires.
+	_emit_tap_request(p)
+
+
+## Queue a tap-to-shoot request at local point p (canvas-space position).
+func _emit_tap_request(p: Vector2) -> void:
 	TouchState.tap_request = true
-	TouchState.tap_canvas_pos = p
+	TouchState.tap_canvas_pos = get_global_transform_with_canvas() * p
+
+
+## True when a tap at local point p is within ENEMY_TAP_RADIUS (world units)
+## of an enemy body on the enemy collision layer.
+func _tap_hits_enemy(p: Vector2) -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	var cam := vp.get_camera_2d()
+	if cam == null:
+		return false
+	var canvas_pos: Vector2 = get_global_transform_with_canvas() * p
+	var world_pos: Vector2 = cam.get_canvas_transform().affine_inverse() * canvas_pos
+	var shape := CircleShape2D.new()
+	shape.radius = ENEMY_TAP_RADIUS
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = shape
+	query.transform = Transform2D(0.0, world_pos)
+	query.collision_mask = ENEMY_LAYER
+	query.collide_with_bodies = true
+	query.collide_with_areas = false
+	return not vp.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func _release(_p: Vector2, index: int, event: InputEvent) -> void:
